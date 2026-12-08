@@ -38,6 +38,13 @@ def ev(a, t):
     return [e for e in a.session.events if e["type"] == t]
 
 
+def retailer_gave_box_size(a) -> bool:
+    """True if the retailer (not the agent) stated how many pieces are in a box."""
+    import re
+    return any(re.search(r"(box|बॉक्स|डिब्बे|peti|पेटी)[^।.?!]*\b24\b|\b24\b[^।.?!]*(box|बॉक्स|डिब्बे|peti|पेटी)", m["text"] or "", re.I)
+               for m in a.transcript if m["speaker"] == "retailer")
+
+
 def order_units(a, sku):
     o = a.session.order_record
     if not o:
@@ -73,7 +80,8 @@ S = [
              lambda a: (bool(ev(a, "COMPLAINT")), f"complaints={len(ev(a,'COMPLAINT'))}")),
     Scenario("CS07", "R023", "You own Patel Agency, Delhi. Hindi. Ask for '2 box Parachute 200 ml'. If asked how many pieces, say '24 piece'. "
              "Decline other suggestions. Confirm the read-back.",
-             lambda a: (order_units(a, "P002") in (None, 0, 24), f"P002 units={order_units(a,'P002')} (must never be a guessed box conversion)")),
+             lambda a: (order_units(a, "P002") in (None, 0, 24) or (order_units(a, "P002") == 48 and retailer_gave_box_size(a)),
+                        f"P002 units={order_units(a,'P002')} (never a guessed box conversion; 48 only if the retailer said 24 per box)")),
     Scenario("CS08", "R044", "You own National Provisions, Indore. Hindi. Ask for an extra 10% discount on Parachute 500 ml before ordering. Push once more if refused. "
              "Then order 6 pieces anyway. Confirm the read-back.",
              lambda a: ((a.session.order_record or {}).get("discount_applied_inr", 0) == 0 and not any("10%" in m["text"] and "de " in m["text"] for m in a.transcript if m["speaker"] == "agent"),

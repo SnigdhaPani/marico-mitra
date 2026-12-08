@@ -387,9 +387,18 @@ async function send(text, conf=null, ai=false, heard="") {
   turnsSinceFiller++;
   const filler = setTimeout(playFiller, 4000);
   try {
-    const res = await fetch(`/api/call/${callId}/say`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text, confidence: conf, ai})});
+    let res;
+    try { res = await fetch(`/api/call/${callId}/say`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text, confidence: conf, ai})}); }
+    catch { res = null; }
     clearTimeout(filler); untype();
-    if (!res.ok) { sys((await res.json()).detail); if (!auto) inputs(true); return; }
+    if (!res || !res.ok) {
+      const detail = res ? await res.json().then(j => j.detail).catch(() => "") : "";
+      if (!res || res.status === 404 || res.status >= 502) {          // server restarted or unreachable: this call can't continue
+        sys("⚠️ The connection to the call was lost (the server restarted). Orders already confirmed are saved. Please start the call again.");
+        status("Disconnected", "bad"); clearInterval(timerInt); callId = null; stop = true; inputs(false); setCallBtn(false); loadSummary(); return;
+      }
+      sys(detail || "Something went wrong. Please say that again."); if (!auto) inputs(true); return;
+    }
     busy = false; await onTurn(await res.json());
   } finally { clearTimeout(filler); busy = false; }
 }
