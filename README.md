@@ -7,6 +7,28 @@ structured order for the distributor system. Built on the synthetic data pack.
 - Solution write-up (architecture, business logic, impact, roadmap): [docs/Solution_Document.md](docs/Solution_Document.md)
 - Code: `app/` · tests: `tests/` · orders and events written to `output/`
 
+## Project structure
+
+```
+marico-ai-telecaller/
+├── app/                      BACK END (Python, FastAPI) + FRONT END
+│   ├── static/index.html     FRONT END: the whole web page (Calls, Test lab, Replays, voice, mic)
+│   ├── server.py             BACK END: web server and API (/api/call/..., /api/tts, /api/stt, /api/recordings)
+│   ├── agent.py              The AI agent: persona prompt (Meera/Sagar), 16 tools, conversation loop
+│   ├── business_logic.py     Rules: who to call, suggested quantity, cross-sell, units, calling windows
+│   ├── order_state.py        Order cart, stock reservations, read-back check, order JSON
+│   ├── data_layer.py         Reads the Excel dataset
+│   ├── llm_backends.py       AI providers: Gemini (free) or Claude
+│   ├── tts.py / stt.py       Voice: Sarvam Bulbul (speaking) and Saaras (listening), with fallbacks
+├── data/                     Marico_Synthetic_Data.xlsx (the dataset given in the challenge)
+├── docs/Solution_Document.md Deliverables A to E: architecture, scale plan, business logic, impact, roadmap
+├── tests/                    Unit tests + AI-vs-AI scenario simulator
+├── requirements.txt          Python packages
+└── render.yaml               Hosting setup for Render
+```
+
+The front end is a single HTML file served by the back end, so there is one app to run and host.
+
 ## Run it
 
 ```bash
