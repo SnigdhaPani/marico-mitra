@@ -63,7 +63,7 @@ A call costs roughly ₹5 of Sarvam credit.
 ## Test it
 
 ```bash
-.venv/bin/pytest -q                                   # 26 tests: rules, script, persistence/restart, no duplicate orders; no API key
+.venv/bin/pytest -q                                   # 27 tests: rules, script, persistence/restart, no duplicate orders; no API key
 .venv/bin/python -m tests.simulate_scenarios          # all 19 scenarios + Tamil call, AI plays the retailer
 .venv/bin/python -m tests.simulate_scenarios CS04 CS07  # just some
 ```
@@ -91,7 +91,9 @@ ask for a discount; say "main owner nahi hoon". R001 Sharma Traders is on the do
 
 ## Hosting (Render)
 
-`render.yaml` creates the web service and a free Postgres database (`DATABASE_URL` is wired automatically).
+`render.yaml` creates the web service and a free Postgres database (`DATABASE_URL` is wired automatically), in **Frankfurt**:
+Gemini's API refuses requests from Render's Singapore region ("User location is not supported").
+`MAX_CALLS_PER_DAY` (default 80) caps AI calls per day so a shared link can't use up the API credits; `APP_PASSWORD` is optional.
 Keys (`GEMINI_API_KEY`, `SARVAM_API_KEY`) and `APP_PASSWORD` are entered in the Render dashboard, never in the repo.
 
 - **Data that survives restarts:** confirmed orders, call events and replays are in Postgres. Today's stock reservations are

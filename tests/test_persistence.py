@@ -117,3 +117,15 @@ def test_call_events_persisted(db):
     x.log("COMPLAINT", {"category": "wrong_quantity", "ticket": "CMP-1234"})
     st = restart(db)
     assert any(e["type"] == "COMPLAINT" and e["ticket"] == "CMP-1234" for e in st.list("event"))
+
+
+def test_daily_call_limit(db, monkeypatch):
+    from datetime import datetime
+    from fastapi import HTTPException
+    from app import server
+    monkeypatch.setenv("MAX_CALLS_PER_DAY", "2")
+    for i in range(2):
+        store.get().put("recording", f"CALL-{datetime.now():%Y%m%d}-0000{i}-AAAA", {"call_id": f"CALL-{datetime.now():%Y%m%d}-0000{i}-AAAA", "turns": []})
+    with pytest.raises(HTTPException) as e:
+        server._check_daily_limit()
+    assert e.value.status_code == 429

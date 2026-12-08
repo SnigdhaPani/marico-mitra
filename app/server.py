@@ -209,6 +209,18 @@ def _provider_name():
         return "none"
 
 
+def _check_daily_limit() -> None:
+    """Hosted demo: cap AI calls per day (MAX_CALLS_PER_DAY) so a shared link can't use up the API credits."""
+    cap = int(os.environ.get("MAX_CALLS_PER_DAY") or 0)
+    if not cap:
+        return
+    from datetime import datetime
+    today = f"CALL-{datetime.now():%Y%m%d}-"
+    used = sum(1 for r in store.get().list("recording") if r["call_id"].startswith(today))
+    if used >= cap:
+        raise HTTPException(429, f"Today's demo limit of {cap} calls is reached. Saved calls are still in Replays.")
+
+
 @app.post("/api/call/start")
 def start(req: StartReq):
     r = dl.retailer(req.retailer_id)
@@ -217,6 +229,7 @@ def start(req: StartReq):
     ok, win = bl.in_calling_window(req.retailer_id)
     if not ok and not req.override_window:
         raise HTTPException(409, f"Outside {r['Retailer_Name']}'s calling window ({win}). The dialer waits for that window.")
+    _check_daily_limit()
     agent = TelecallAgent(req.retailer_id, persona=req.persona)
     agent._sid = req.sid
     CALLS[agent.session.call_id] = agent
