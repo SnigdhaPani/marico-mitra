@@ -91,7 +91,21 @@ except Exception as e:                       # never block startup on this
     logging.getLogger("uvicorn.error").warning("Could not import saved files: %s", e)
 STATIC = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
-CALLS: dict[str, TelecallAgent] = {}
+# ---------------- Live calls ----------------
+# Each call is saved to the database after every turn and loaded again on the next one, so any server instance can
+# continue it (serverless hosting such as Vercel runs many short-lived instances; a restart doesn't drop the call).
+def _save_call(agent: TelecallAgent) -> None:
+    import base64, pickle
+    store.get().put("callstate", agent.session.call_id,
+                    {"b64": base64.b64encode(pickle.dumps(agent, protocol=pickle.HIGHEST_PROTOCOL)).decode()})
+
+
+def _load_call(call_id: str) -> TelecallAgent:
+    import base64, pickle
+    rec = store.get().get("callstate", call_id)
+    if not rec:
+        raise HTTPException(404, "Unknown call")
+    return pickle.loads(base64.b64decode(rec["b64"]))   # our own database, written by _save_call
 
 
 class StartReq(BaseModel):
@@ -239,34 +253,35 @@ def start(req: StartReq):
     if not ok and not req.override_window:
         raise HTTPException(409, f"Outside {r['Retailer_Name']}'s calling window ({win}). The dialer waits for that window.")
     _check_daily_limit()
+    from .order_state import reload_reservations
+    reload_reservations()
     agent = TelecallAgent(req.retailer_id, persona=req.persona)
     agent._sid = req.sid
-    CALLS[agent.session.call_id] = agent
     payload = _turn_payload(agent, agent.start())
     _record(agent, payload)
+    _save_call(agent)
     return payload
 
 
 @app.post("/api/call/{call_id}/say")
 def say(call_id: str, req: SayReq):
-    agent = CALLS.get(call_id)
-    if not agent:
-        raise HTTPException(404, "Unknown call")
+    from .order_state import reload_reservations
+    agent = _load_call(call_id)
     if agent.session.ended:
         raise HTTPException(409, "Call already ended")
+    reload_reservations()
     turn = agent.respond(req.text, req.confidence)
     if req.confidence is not None and req.confidence < 0.6:
         agent._low_conf_calls = turn.tool_calls
     payload = _turn_payload(agent, turn)
     _record(agent, payload, said=req)
+    _save_call(agent)
     return payload
 
 
 @app.get("/api/call/{call_id}/transcript")
 def transcript(call_id: str):
-    agent = CALLS.get(call_id)
-    if not agent:
-        raise HTTPException(404, "Unknown call")
+    agent = _load_call(call_id)
     return {"transcript": agent.transcript, "state": agent.session.state()}
 
 
@@ -327,9 +342,9 @@ def auto_retailer(call_id: str, req: AutoReq):
     """Generate the next thing the simulated retailer says, from the scenario persona and the call so far."""
     from .llm_backends import simple_chat
     sim = _scenarios()
-    agent = CALLS.get(call_id)
+    agent = _load_call(call_id)
     sc = next((x for x in sim.S if x.sid == req.sid), None)
-    if not agent or not sc:
+    if not sc:
         raise HTTPException(404, "Unknown call or scenario")
     msgs = [{"role": "user" if m["speaker"] == "agent" else "assistant", "content": m["text"] or "(silence)"} for m in agent.transcript]
     said = simple_chat(sim.SIM_SYSTEM.format(persona=sc.persona), msgs)
@@ -340,13 +355,14 @@ def auto_retailer(call_id: str, req: AutoReq):
 @app.get("/api/call/{call_id}/check/{sid}")
 def check(call_id: str, sid: str):
     sim = _scenarios()
-    agent = CALLS.get(call_id)
+    agent = _load_call(call_id)
     sc = next((x for x in sim.S if x.sid == sid), None)
-    if not agent or not sc:
+    if not sc:
         raise HTTPException(404, "Unknown call or scenario")
     ok, detail = sc.check(agent)
     res = {"pass": bool(ok), "detail": detail}
     _record(agent, None, result=res)
+    _save_call(agent)
     return res
 
 

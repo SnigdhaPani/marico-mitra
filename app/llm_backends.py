@@ -53,6 +53,15 @@ class ClaudeBackend:
         self.tools = tools
         self.messages: list = []
 
+    # Saved between turns (serverless hosting): the API client is recreated instead of stored.
+    def __getstate__(self):
+        return {k: v for k, v in self.__dict__.items() if k != "client"}
+
+    def __setstate__(self, state):
+        import anthropic
+        self.__dict__.update(state)
+        self.client = anthropic.Anthropic()
+
     def add_user_text(self, text: str):
         self.messages.append({"role": "user", "content": text})
 
@@ -224,6 +233,15 @@ class GeminiBackend:
         )
         self.history: list = []
         self.model = ""
+
+    # Saved between turns (serverless hosting): the history and config are plain data; the module reference is not.
+    def __getstate__(self):
+        return {k: v for k, v in self.__dict__.items() if k != "types"}
+
+    def __setstate__(self, state):
+        from google.genai import types
+        self.__dict__.update(state)
+        self.types = types
 
     def add_user_text(self, text: str):
         self.history.append(self.types.Content(role="user", parts=[self.types.Part(text=text)]))

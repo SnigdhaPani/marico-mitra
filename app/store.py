@@ -16,7 +16,8 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-DEFAULT_SQLITE = Path(__file__).resolve().parent.parent / "output" / "marico.db"
+DEFAULT_SQLITE = (Path("/tmp/marico.db") if os.environ.get("VERCEL")      # read-only filesystem there
+                  else Path(__file__).resolve().parent.parent / "output" / "marico.db")
 
 _SCHEMA = ("CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, "
            "updated_at TEXT NOT NULL, PRIMARY KEY (kind, id))")
@@ -29,14 +30,18 @@ class Store:
         self.sqlite_path = Path(sqlite_path or DEFAULT_SQLITE)
         self._lock = threading.Lock()
         self._sq = None
+        self._pgc = None
         with self._conn() as c:
             self._exec(c, _SCHEMA)
 
     # ---------------- connection helpers ----------------
     def _conn(self):
         if self.pg:
+            # One long-lived connection per server process (a new TLS connection per query would add ~0.2 s each).
             import psycopg
-            return psycopg.connect(self.url, autocommit=True, connect_timeout=10)
+            if self._pgc is None or self._pgc.closed or self._pgc.broken:
+                self._pgc = psycopg.connect(self.url, autocommit=True, connect_timeout=10)
+            return _NoClose(self._pgc)
         if self._sq is None:
             self.sqlite_path.parent.mkdir(parents=True, exist_ok=True)
             self._sq = sqlite3.connect(self.sqlite_path, check_same_thread=False, isolation_level=None)
@@ -46,7 +51,15 @@ class Store:
         if self.pg:
             sql = sql.replace("?", "%s")
         with self._lock:
-            cur = c.execute(sql, args)
+            try:
+                cur = c.execute(sql, args)
+            except Exception:
+                if not self.pg:
+                    raise
+                # stale connection (database idled it out): reconnect once and retry
+                import psycopg
+                self._pgc = psycopg.connect(self.url, autocommit=True, connect_timeout=10)
+                cur = self._pgc.execute(sql, args)
             return cur.fetchall() if cur.description else None
 
     # ---------------- API ----------------
@@ -105,7 +118,7 @@ _store: Store | None = None
 def get() -> Store:
     global _store
     if _store is None:
-        _store = Store(os.environ.get("DATABASE_URL"))
+        _store = Store(os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL"))
     return _store
 
 

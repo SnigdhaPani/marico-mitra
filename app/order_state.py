@@ -54,6 +54,15 @@ def available(did: str, sku: str) -> int:
     return int(dl.stock(did, sku)["Available_Stock_Units"]) - _reserved.get((did, sku), 0)
 
 
+def reload_reservations() -> None:
+    """Re-read today's confirmed orders from the database (another server may have sold stock since)."""
+    global _reserved_loaded
+    with _lock:
+        _reserved.clear()
+        _reserved_loaded = False
+    _load_reservations()
+
+
 def reset_reservations() -> None:
     global _reserved_loaded
     _reserved.clear()
