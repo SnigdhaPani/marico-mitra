@@ -1,11 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["bom1"],
+  "framework": null,
+  "regions": [
+    "bom1"
+  ],
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
       "includeFiles": "{app,data,tests}/**"
     }
   },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ]
 }
