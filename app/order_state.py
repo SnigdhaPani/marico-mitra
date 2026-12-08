@@ -20,21 +20,44 @@ from pathlib import Path
 
 from . import business_logic as bl
 from . import data_layer as dl
+from . import store
 
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
-(OUTPUT_DIR / "orders").mkdir(parents=True, exist_ok=True)
-EVENTS_FILE = OUTPUT_DIR / "call_events.jsonl"
 
 _lock = threading.Lock()
-_reserved: dict[tuple[str, str], int] = {}   # (distributor, sku) -> units already committed in this run
+_reserved: dict[tuple[str, str], int] = {}   # (distributor, sku) -> units already committed today
+_reserved_loaded = False
+
+
+def _load_reservations() -> None:
+    """After a restart, rebuild today's stock reservations from the confirmed orders in the database, so stock that was
+    already sold today can't be sold again. (The stock sheet is a daily snapshot, so earlier days' orders don't count.)"""
+    global _reserved_loaded
+    if _reserved_loaded:
+        return
+    _reserved_loaded = True
+    today = datetime.now().date().isoformat()
+    try:
+        orders = store.get().list("order")
+    except Exception:
+        orders = []
+    for o in orders:
+        if str(o.get("created_at", ""))[:10] != today:
+            continue
+        for l in o.get("lines", []):
+            k = (o["distributor_id"], l["sku_id"])
+            _reserved[k] = _reserved.get(k, 0) + int(l["quantity_units"])
 
 
 def available(did: str, sku: str) -> int:
+    _load_reservations()
     return int(dl.stock(did, sku)["Available_Stock_Units"]) - _reserved.get((did, sku), 0)
 
 
 def reset_reservations() -> None:
+    global _reserved_loaded
     _reserved.clear()
+    _reserved_loaded = True
 
 
 class CallSession:
@@ -135,6 +158,12 @@ class CallSession:
 
     def place_order(self, retailer_confirmation_quote: str) -> dict:
         self._require_identity()
+        if self.status == "ORDER_PLACED" and self.order_record:     # repeated / retried request: never a second order
+            return {"ok": True, "already_placed": True, "order_id": self.order_record["order_id"],
+                    "order_value_INR": self.order_record["order_value_inr"],
+                    "note": "This order was already placed in this call; no duplicate was created."}
+        if self.status != "IN_PROGRESS":
+            return {"ok": False, "error": f"Call is {self.status}; an order can't be placed now."}
         if not self.lines:
             return {"ok": False, "error": "Order is empty."}
         if self.read_back_version != self.version:
@@ -142,14 +171,32 @@ class CallSession:
                                           "Call get_order_summary, read it back fully, and get a fresh confirmation."}
         if not retailer_confirmation_quote.strip():
             return {"ok": False, "error": "Provide the retailer's exact confirming words."}
-        with _lock:
+        _load_reservations()
+        with _lock:                                       # one commit at a time: stock check, reservation and order record
+            if self.status == "ORDER_PLACED":             # a parallel duplicate request got here first
+                return {"ok": True, "already_placed": True, "order_id": self.order_record["order_id"],
+                        "order_value_INR": self.order_record["order_value_inr"]}
             for s, v in self.lines.items():               # re-validate stock at commit time
                 if v["units"] > available(self.distributor_id, s):
                     return {"ok": False, "error": f"Stock for {dl.label(s)} changed; only {available(self.distributor_id, s)} left. Revise the order."}
+            record = self._order_record(retailer_confirmation_quote)
+            if self.persist:
+                # One order per call, enforced by the database key (kind='order', id=call_id).
+                try:
+                    saved = store.get().insert_once("order", self.call_id, record)
+                except Exception as e:
+                    return {"ok": False, "error": f"The order could not be saved ({type(e).__name__}). Nothing was placed. "
+                                                  "Tell the retailer there is a technical issue and try place_order once more."}
+                record = saved or record
             for s, v in self.lines.items():
                 _reserved[(self.distributor_id, s)] = _reserved.get((self.distributor_id, s), 0) + v["units"]
+            self.order_record = record
+            self.status = "ORDER_PLACED"
+        self.log("ORDER_PLACED", {"order_id": record["order_id"], "order_value_inr": record["order_value_inr"]})
+        return {"ok": True, "order_id": record["order_id"], "order_value_INR": record["order_value_inr"]}
+
+    def _order_record(self, retailer_confirmation_quote: str) -> dict:
         r = self.retailer
-        order_id = f"ORD-{datetime.now():%Y%m%d}-{uuid.uuid4().hex[:6].upper()}"
         lines = []
         for i, (s, v) in enumerate(self.lines.items(), 1):
             p = dl.product(s)
@@ -157,9 +204,9 @@ class CallSession:
                           "pack_size": p["Pack_Size"], "selling_unit": p["Selling_Unit"], "quantity_units": v["units"],
                           "unit_billing_price_inr": int(p["Distributor_Billing_Price_INR"]), "unit_mrp_inr": int(p["MRP_INR"]),
                           "line_value_inr": v["units"] * int(p["Distributor_Billing_Price_INR"]), "line_source": v["source"]})
-        self.order_record = {
-            "order_id": order_id, "call_id": self.call_id, "order_channel": "AI_TELECALL",
-            "created_at": datetime.now().isoformat(timespec="seconds"),
+        return {
+            "order_id": f"ORD-{datetime.now():%Y%m%d}-{uuid.uuid4().hex[:6].upper()}", "call_id": self.call_id,
+            "order_channel": "AI_TELECALL", "created_at": datetime.now().isoformat(timespec="seconds"),
             "retailer_id": r["Retailer_ID"], "retailer_name": r["Retailer_Name"], "city": r["City"],
             "distributor_id": self.distributor_id, "conversation_language": self.language,
             "lines": lines, "total_lines": len(lines),
@@ -167,13 +214,9 @@ class CallSession:
             "order_value_inr": sum(l["line_value_inr"] for l in lines), "currency": "INR",
             "pricing_basis": "Distributor_Billing_Price_INR", "discount_applied_inr": 0,
             "confirmation_status": "CONFIRMED_BY_RETAILER", "confirmation_utterance": retailer_confirmation_quote,
-            "status": "SUBMITTED_TO_DMS",
+            # Prototype: no real distributor system is connected; the order is stored and marked ready for DMS hand-off.
+            "status": "QUEUED_FOR_DMS", "dms_integration": "simulated (prototype: stored in the order database, no live DMS)",
         }
-        self.status = "ORDER_PLACED"
-        if self.persist:
-            (OUTPUT_DIR / "orders" / f"{order_id}.json").write_text(json.dumps(self.order_record, indent=2, ensure_ascii=False))
-        self.log("ORDER_PLACED", {"order_id": order_id, "order_value_inr": self.order_record["order_value_inr"]})
-        return {"ok": True, "order_id": order_id, "order_value_INR": self.order_record["order_value_inr"]}
 
     # ---------------- other outcomes ----------------
     def log(self, kind: str, payload: dict) -> dict:
@@ -181,8 +224,11 @@ class CallSession:
               "type": kind, "at": datetime.now().isoformat(timespec="seconds"), **payload}
         self.events.append(ev)
         if self.persist:
-            with _lock, EVENTS_FILE.open("a") as f:
-                f.write(json.dumps(ev, ensure_ascii=False) + "\n")
+            try:
+                store.get().put("event", f"{self.call_id}-{len(self.events):03d}", ev)
+            except Exception as e:                    # an event log failure must never break the live call
+                import logging
+                logging.getLogger("uvicorn.error").warning("Could not save call event: %s", e)
         return {"ok": True, "logged": kind}
 
     def end_call(self, outcome: str, notes: str = "") -> dict:

@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from . import business_logic as bl
 from . import data_layer as dl
-from . import stt, tts
+from . import store, stt, tts
 from .agent import TelecallAgent
 from .order_state import OUTPUT_DIR
 
@@ -38,7 +38,7 @@ app = FastAPI(title="Marico AI Telecaller")
 @app.middleware("http")
 async def _password(request: Request, call_next):
     pw = os.environ.get("APP_PASSWORD")
-    if pw and request.url.path != "/healthz":
+    if pw and request.url.path not in ("/healthz", "/health"):
         import base64, secrets
         given = ""
         auth = request.headers.get("authorization", "")
@@ -56,6 +56,39 @@ async def _password(request: Request, call_next):
 @app.get("/healthz")
 def healthz():
     return {"ok": True}
+
+
+@app.get("/health")
+def health():
+    """Deployment check: app is up, data loaded, database reachable. No secrets, no password needed."""
+    out = {"ok": True, "retailers": len(dl.load().retailers), "database": store.get().backend()}
+    try:
+        store.get().get("health", "ping")
+        out["database_ok"] = True
+    except Exception as e:
+        out.update(ok=False, database_ok=False, database_error=type(e).__name__)
+    return JSONResponse(status_code=200 if out["ok"] else 503, content=out)
+
+
+def _import_saved_files() -> None:
+    """One-time, idempotent: copy orders/replays saved as JSON files (older versions, or bundled sample replays in
+    data/sample_replays/) into the database, so nothing recorded earlier is lost."""
+    root = Path(__file__).resolve().parent.parent
+    st = store.get()
+    for f in sorted((root / "output" / "orders").glob("*.json")):
+        o = json.loads(f.read_text())
+        st.insert_once("order", o.get("call_id") or o["order_id"], o)
+    for folder in (root / "output" / "recordings", root / "data" / "sample_replays"):
+        for f in sorted(folder.glob("*.json"), key=lambda f: f.stat().st_mtime):
+            r = json.loads(f.read_text())
+            st.insert_once("recording", r["call_id"], r)
+
+
+try:
+    _import_saved_files()
+except Exception as e:                       # never block startup on this
+    import logging
+    logging.getLogger("uvicorn.error").warning("Could not import saved files: %s", e)
 STATIC = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 CALLS: dict[str, TelecallAgent] = {}
@@ -74,8 +107,7 @@ class SayReq(BaseModel):
     ai: bool = False                # said by the AI-simulated retailer
 
 
-# ---------------- Recordings: every call is saved turn by turn so it can be replayed offline (no AI, no quota) ------
-REC_DIR = OUTPUT_DIR / "recordings"
+# ---------------- Recordings: every call is saved turn by turn (in the database) so it can be replayed offline ------
 
 
 def _record(agent: TelecallAgent, payload: dict, said: SayReq | None = None, result: dict | None = None):
@@ -92,8 +124,11 @@ def _record(agent: TelecallAgent, payload: dict, said: SayReq | None = None, res
         rec["result"] = result
     st = rec["turns"][-1]["payload"]["state"] if rec["turns"] else {}
     rec["status"], rec["total"] = st.get("status"), st.get("cart_total_INR")
-    REC_DIR.mkdir(parents=True, exist_ok=True)
-    (REC_DIR / f"{rec['call_id']}.json").write_text(json.dumps(rec, ensure_ascii=False, default=str))
+    try:
+        store.get().put("recording", rec["call_id"], rec)
+    except Exception as e:                   # a replay that can't be saved must never break the live call
+        import logging
+        logging.getLogger("uvicorn.error").warning("Could not save replay: %s", e)
 
 
 def _turn_payload(agent: TelecallAgent, turn) -> dict:
@@ -160,8 +195,7 @@ def retailer(rid: str):
 @app.get("/api/summary")
 def summary():
     plan = bl.daily_call_plan()
-    files = list((OUTPUT_DIR / "orders").glob("*.json"))
-    orders = [json.loads(f.read_text()) for f in files]
+    orders = store.get().list("order")
     return {"due": sum(r["eligible"] for r in plan), "blocked": sum(r["reason"] == "Do-not-call flag" for r in plan),
             "retailers": len(plan), "orders": len(orders), "order_value": sum(o["order_value_inr"] for o in orders),
             "provider": _provider_name(), "voice": tts.provider(), "stt": "sarvam" if stt.available() else "browser"}
@@ -297,8 +331,7 @@ def check(call_id: str, sid: str):
 @app.get("/api/recordings")
 def recordings():
     out = []
-    for f in sorted(REC_DIR.glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True)[:60]:
-        r = json.loads(f.read_text())
+    for r in store.get().list("recording", 80):
         if len(r["turns"]) > 1:
             out.append({k: r.get(k) for k in ("call_id", "retailer_name", "city", "language", "sid", "status", "total", "result", "persona")}
                        | {"turns": len(r["turns"])})
@@ -307,13 +340,12 @@ def recordings():
 
 @app.get("/api/recordings/{call_id}")
 def recording(call_id: str):
-    f = REC_DIR / f"{Path(call_id).name}.json"
-    if not f.exists():
+    r = store.get().get("recording", call_id)
+    if not r:
         raise HTTPException(404, "No such recording")
-    return json.loads(f.read_text())
+    return r
 
 
 @app.get("/api/orders")
 def orders():
-    files = sorted((OUTPUT_DIR / "orders").glob("*.json"), reverse=True)
-    return [json.loads(f.read_text()) for f in files[:50]]
+    return store.get().list("order", 50)

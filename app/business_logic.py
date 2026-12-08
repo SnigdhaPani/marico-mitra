@@ -137,7 +137,7 @@ def recommendations(rid: str, max_items: int = 5) -> dict:
             continue
         cross = {"SKU_ID": sku, "Product": dl.label(sku), "Type": "upsell" if opp.startswith("Parachute 200") else "cross-sell",
                  "Reason": opp, "Price_INR": int(p["Distributor_Billing_Price_INR"]), "MRP_INR": int(p["MRP_INR"]),
-                 "Retailer_Margin_Pct": round(100 * (p["MRP_INR"] - p["Distributor_Billing_Price_INR"]) / p["MRP_INR"], 1),
+                 "Retailer_Margin_Pct": round(100 * (p["MRP_INR"] - p["Distributor_Billing_Price_INR"]) / p["MRP_INR"], 1), "Margin_Basis": "(MRP - distributor billing price) / MRP, from Product_Master",
                  "Suggested_Starter_Units": min(int(st["Available_Stock_Units"]), 6 if p["Distributor_Billing_Price_INR"] < 200 else 2),
                  "Stock_Available": int(st["Available_Stock_Units"])}
         break
@@ -163,7 +163,7 @@ def peer_based_cross_sell(rid: str) -> dict | None:
             return {"SKU_ID": sku, "Product": dl.label(sku), "Type": "cross-sell",
                     "Reason": f"Bought by {n} similar {r['Retailer_Segment']} outlets",
                     "Price_INR": int(p["Distributor_Billing_Price_INR"]), "MRP_INR": int(p["MRP_INR"]),
-                    "Retailer_Margin_Pct": round(100 * (p["MRP_INR"] - p["Distributor_Billing_Price_INR"]) / p["MRP_INR"], 1),
+                    "Retailer_Margin_Pct": round(100 * (p["MRP_INR"] - p["Distributor_Billing_Price_INR"]) / p["MRP_INR"], 1), "Margin_Basis": "(MRP - distributor billing price) / MRP, from Product_Master",
                     "Suggested_Starter_Units": min(int(st["Available_Stock_Units"]), 4),
                     "Stock_Available": int(st["Available_Stock_Units"])}
     return None

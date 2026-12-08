@@ -40,12 +40,13 @@ Sample structured order (produced by the prototype):
              "quantity_units": 15, "unit_billing_price_inr": 176, "line_value_inr": 2640, "line_source": "retailer_request"}],
   "order_value_inr": 2640, "pricing_basis": "Distributor_Billing_Price_INR", "discount_applied_inr": 0,
   "confirmation_status": "CONFIRMED_BY_RETAILER", "confirmation_utterance": "haan, confirm kar dijiye",
-  "status": "SUBMITTED_TO_DMS"
+  "status": "QUEUED_FOR_DMS",
+  "dms_integration": "simulated (prototype: stored in the order database, no live DMS)"
 }
 ```
 
 ### How it was tested
-1. **Rule tests (no AI, 10 tests, all passing):** do-not-call exclusion, no data before identity, out-of-stock rejection with an alternative, stock cap, quantity change requires a fresh read-back, box not guessed, colloquial units, SKU ambiguity, no overselling across two calls on the same distributor, recommendations capped at stock.
+1. **Rule tests (no AI, 26 tests, all passing):** persistence across restarts, rebuilt stock reservations, no duplicate orders (repeated and parallel), failed save places nothing, complaint number, call script; do-not-call exclusion, no data before identity, out-of-stock rejection with an alternative, stock cap, quantity change requires a fresh read-back, box not guessed, colloquial units, SKU ambiguity, no overselling across two calls on the same distributor, recommendations capped at stock.
 2. **Scenario simulation (all 19 `Call_Scenarios` + a Tamil call):** a second model plays the retailer from a persona; pass/fail is decided by **code** looking at the final order and events (e.g. CS04 passes only if the placed order has 15 units; CS07 passes only if no box conversion was guessed). Report: `output/scenario_report.md`, transcripts in `output/transcripts/`.
 
 ---
@@ -197,6 +198,8 @@ Risks and mitigations: retailers rejecting a bot (be honest that it's an AI assi
 | 3. National | 6–12 months | 5 lakh outlets/day, multi-provider telephony, model routing, continuous evaluation, sales-team dashboard | Uptime 99.9%, p95 latency < 1.5 s |
 
 Workstreams needed for production:
+- **Workbook README vs actual data:** the README sheet says 20 test scenarios and 100 distributor-SKU inventory rows; the sheets contain 19 scenarios and 200 inventory rows (full 10 distributors × 20 SKUs). We use the actual sheets. The retailer master has shop names only, no owner names, so the agent asks for the shop and addresses the retailer as "ji".
+- **Retailer margin:** not a field in the data. Where shown, it is derived as (MRP − distributor billing price) ÷ MRP, which is 20% for every SKU in this pack; the agent quotes MRP and billing price rather than a percentage.
 - **Data:** live DMS stock, price lists and schemes per distributor; pack/case conversion master (the missing box→piece data in CS07); clean retailer identity (42 of 100 shop names are duplicated in the data, so we key on Retailer_ID + phone, never name alone).
 - **Data quality found in the workbook:** 32 retailers list preferred brands they have never bought in the history (treat preferences as soft signals); purchase frequency (4–33 days) sometimes contradicts days-since-last-order (a third of retailer–SKU pairs are > 2× overdue), which suggests irregular SKUs need SKU-level cycles rather than one retailer-level number.
 - **Governance:** consent capture, DNC sync, call recording disclosure, data retention, human QA sampling, escalation SLAs.
