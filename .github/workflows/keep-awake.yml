@@ -1,0 +1,17 @@
+# Keeps the free Render service awake during the day so the demo opens instantly (no ~1 minute wake-up screen).
+# Render's free plan sleeps after 15 minutes without visits; this pings /health (no password needed) every ~14 minutes
+# from 08:30 to 19:30 IST. GitHub may start scheduled runs a few minutes late, so the first visit can still be slow now and then.
+# Cost: about 55 one-minute runs a day, within the 2,000 free Actions minutes a month for private repos.
+# To wake it right now: GitHub -> Actions -> "Keep Render awake" -> Run workflow. To stop: disable this workflow.
+name: Keep Render awake
+on:
+  schedule:
+    - cron: "*/14 3-13 * * *"     # UTC; = every 14 min, 08:30-19:30 IST
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /health
+        run: curl -fsS --retry 5 --retry-delay 15 --max-time 120 https://marico-mitra.onrender.com/health
