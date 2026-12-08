@@ -96,6 +96,7 @@
   .curve::-webkit-scrollbar { display:none; }
   .curve button { flex:none; padding:6px 12px; border-radius:99px; background:#f7f3ee; font-size:12.5px; }
   .curve button:hover { background:var(--butter); }
+  .curve.idle button { opacity:.45; }
   .composer { display:flex; gap:8px; align-items:center; padding:10px 14px 14px; position:relative; }
   .composer input { flex:1; min-width:0; padding:12px 16px; border-radius:99px; border:0; background:#f7f3ee; font:inherit; outline:none; }
   .round { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font-size:18px; flex:none; background:#f7f3ee; }
@@ -332,7 +333,12 @@ $("quickOn").onchange = () => { localStorage.setItem("quickOn", $("quickOn").che
 function renderCurve() {
   $("curve").style.display = $("quickOn").checked ? "" : "none";
   $("curve").innerHTML = CURVE.map(([l],i) => `<button data-c="${i}">${l}</button>`).join("");
-  document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { if (callId && !busy && !auto) send(CURVE[b.dataset.c][1]); });
+  document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => {
+    if (!callId) { sys("📞 Press Call first, then tap a quick line to say it as the retailer."); return; }
+    if (auto) { sys("The AI is playing the retailer in this call."); return; }
+    if (busy) return;                                               // Meera is still answering
+    send(CURVE[b.dataset.c][1]);
+  });
 }
 
 // ---------- calling ----------
@@ -458,7 +464,7 @@ function bubble(cls, text, meta="") {
 function sys(t) { const el = document.createElement("div"); el.className = "sys"; el.textContent = t; $("chat").appendChild(el); $("chat").scrollTop = 1e9; }
 function typing(ret=false) { untype(); const el = document.createElement("div"); el.id = "typing"; el.className = "msg typing " + (ret ? "retailer ai" : "agent"); el.innerHTML = "<span></span><span></span><span></span>"; $("chat").appendChild(el); $("chat").scrollTop = 1e9; }
 function untype() { $("typing")?.remove(); }
-function inputs(on) { $("txt").disabled = !on; $("micBtn").disabled = !on || !canListen(); if (on) $("txt").focus(); }
+function inputs(on) { $("txt").disabled = !on; $("micBtn").disabled = !on || !canListen(); $("curve").classList.toggle("idle", !on); if (on) $("txt").focus(); }
 $("txt").addEventListener("keydown", e => { if (e.key === "Enter") { const v = e.target.value; e.target.value = ""; send(v); } });
 
 function side(s, calls) {

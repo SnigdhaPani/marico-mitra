@@ -164,6 +164,11 @@ except ImportError:
     pass
 
 
+@app.exception_handler(TimeoutError)
+async def _ai_timeout(request: Request, exc: TimeoutError):
+    return JSONResponse(status_code=503, content={"detail": "The AI took too long to answer (Google's servers are busy). Please say that again."})
+
+
 @app.exception_handler(TypeError)
 async def _no_credentials(request: Request, exc: TypeError):
     if "authentication" in str(exc):

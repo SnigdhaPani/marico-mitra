@@ -78,7 +78,10 @@ class ClaudeBackend:
 
 # ------------------------------------------------------------------------------------------------
 GEMINI_CHAIN = [m.strip() for m in os.environ.get(
-    "MARICO_GEMINI_MODELS", "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-3.8-flash").split(",") if m.strip()]
+    "MARICO_GEMINI_MODELS", "gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.8-flash,gemini-4-hydrogen").split(",") if m.strip()]
+# Live calls: if the model hasn't answered after HEDGE_S seconds, send the same request to the next model too and use
+# whichever answers first. Google occasionally holds a request for 15-30 s; hedging turns those into ~5 s replies.
+HEDGE_S = float(os.environ.get("MARICO_HEDGE_S", "4"))
 _gemini_preferred: dict[str, tuple] = {}   # remembers the last (key, model) that worked, so later calls go there first
 
 
@@ -103,30 +106,106 @@ def _gemini_client(api_key: str | None = None):
     return _gemini_clients[api_key]
 
 
+_SKIP = (429, 500, 503, 504, 404)
+_pool = None
+
+
 def gemini_generate(contents, config, chain: list[str], key: str = "agent"):
-    """Try every (API key, model) pair, starting with the last one that worked; skip busy / out-of-quota ones."""
-    from google.genai import errors
+    """Try every (API key, model) pair, starting with the last one that worked; skip busy / out-of-quota ones.
+    Live calls are hedged (see HEDGE_S); the scenario simulator just goes one by one."""
     pairs = [(k, m) for k in _gemini_keys() for m in chain]
     start = _gemini_preferred.get(key)
     order = ([start] if start in pairs else []) + [p for p in pairs if p != start]
+    if key == "agent" and HEDGE_S > 0:
+        return _hedged(contents, config, order, key)
+    return _sequential(contents, config, order, key)
+
+
+_NO_MINIMAL: set[str] = set()      # models that reject thinking_level=minimal; they get "low" instead
+
+
+def _call(k, m, contents, config):
+    from google.genai import errors, types
+    if m in _NO_MINIMAL and config is not None and config.thinking_config is not None:
+        config = config.model_copy(update={"thinking_config": types.ThinkingConfig(thinking_level="low")})
+    try:
+        return _gemini_client(k).models.generate_content(model=m, contents=contents, config=config), m
+    except errors.ClientError as e:
+        if getattr(e, "code", None) == 400 and "Thinking level" in str(e) and m not in _NO_MINIMAL:
+            _NO_MINIMAL.add(m)
+            return _call(k, m, contents, config)
+        raise
+
+
+def _skippable(e) -> bool:
+    from google.genai import errors
+    if isinstance(e, (errors.ServerError, errors.ClientError)):
+        return getattr(e, "code", None) in _SKIP
+    return isinstance(e, (TimeoutError, ConnectionError)) or type(e).__name__ in ("ReadTimeout", "ConnectTimeout", "RemoteProtocolError")
+
+
+def _sequential(contents, config, order, key):
     last = None
     t0 = time.time()
-    budget = 150 if key == "sim" else 55             # a live caller should never wait more than about a minute
+    budget = 150 if key == "sim" else 55
     for attempt in range(2):                       # second pass after a short wait (free-tier per-minute limits)
         for k, m in order:
             if last is not None and time.time() - t0 > budget:
                 raise last
             try:
-                r = _gemini_client(k).models.generate_content(model=m, contents=contents, config=config)
+                r = _call(k, m, contents, config)
                 _gemini_preferred[key] = (k, m)
-                return r, m
-            except (errors.ServerError, errors.ClientError) as e:
-                if getattr(e, "code", None) in (429, 500, 503, 504, 404):
+                return r
+            except Exception as e:
+                if _skippable(e):
                     last = e
                     continue
                 raise
-        time.sleep(15 if key == "sim" else 3)   # live calls must not sit in silence
+        time.sleep(15 if key == "sim" else 3)
     raise last
+
+
+def _hedged(contents, config, order, key, budget: float = 55.0):
+    global _pool
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+    if _pool is None:
+        _pool = ThreadPoolExecutor(max_workers=16, thread_name_prefix="gemini")
+    queue = list(order) + list(order)             # a second round, in case every model was briefly busy
+    running: dict = {}
+    last = None
+    t0 = time.time()
+
+    def launch():
+        if queue:
+            k, m = queue.pop(0)
+            running[_pool.submit(_call, k, m, contents, config)] = (k, m)
+
+    launch()
+    while running:
+        left = budget - (time.time() - t0)
+        if left <= 0:
+            break
+        done, _ = wait(list(running), timeout=min(HEDGE_S, left), return_when=FIRST_COMPLETED)
+        if not done:                              # slow answer: race a backup model (at most 3 in flight)
+            if len(running) < 3:
+                launch()
+            continue
+        for f in done:
+            pair = running.pop(f)
+            try:
+                r = f.result()
+            except Exception as e:
+                if not _skippable(e):
+                    raise
+                last = e
+                if not running:
+                    launch()
+                continue
+            _gemini_preferred[key] = pair
+            return r
+    if last is not None:
+        raise last
+    raise TimeoutError("AI did not answer in time")
 
 
 class GeminiBackend:
@@ -140,7 +219,8 @@ class GeminiBackend:
             system_instruction=system_static + "\n\n" + system_call,
             tools=[types.Tool(function_declarations=decls)],
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-            thinking_config=types.ThinkingConfig(thinking_level=os.environ.get("MARICO_EFFORT", "low")),
+            # minimal thinking: replies in ~1-2 s instead of 4-9 s; the rules are enforced by the tools anyway
+            thinking_config=types.ThinkingConfig(thinking_level=os.environ.get("MARICO_GEMINI_THINKING", "minimal")),
         )
         self.history: list = []
         self.model = ""
