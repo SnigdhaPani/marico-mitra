@@ -152,9 +152,13 @@ try:
 
     @app.exception_handler(_gerr.APIError)
     async def _gemini_error(request: Request, exc: _gerr.APIError):
-        busy = getattr(exc, "code", None) in (429, 503)
-        msg = ("All Gemini models are busy or the free-tier quota is used up right now. Wait a minute and try again."
-               if busy else f"Gemini error: {str(exc)[:300]}")
+        code = getattr(exc, "code", None)
+        if code in (500, 503, 504):
+            msg = "The AI took too long to answer (Google's servers are busy). Please say that again."
+        elif code == 429:
+            msg = "Today's free AI quota is used up. Saved calls still play in Replays; add a spare key or billing to continue."
+        else:
+            msg = f"AI error: {str(exc)[:200]}"
         return JSONResponse(status_code=503, content={"detail": msg})
 except ImportError:
     pass

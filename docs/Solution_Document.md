@@ -17,7 +17,7 @@ The core design choice: **the LLM owns the conversation; code owns every number 
 | Capability (from brief) | How the prototype does it | Where |
 |---|---|---|
 | Voice interaction | Sarvam Saaras speech-to-text (auto-detects Hindi/English/regional, primed with Marico brand names) and Sarvam Bulbul voices, with automatic fallback to browser recognition and free neural voices; hands-free turn-taking with pause detection; typing fallback | `app/stt.py`, `app/tts.py`, `app/static/index.html` |
-| Retailer identification | Retailer chosen from the daily call plan; the agent confirms the shop/owner on the call; history is released only after `confirm_identity(true)` | `order_state.CallSession.confirm_identity` |
+| Retailer identification | Retailer chosen from the daily call plan; the agent asks for the shop by name (the data has no owner names, so it never guesses one); history is released only after `confirm_identity(true)` | `order_state.CallSession.confirm_identity` |
 | Language adaptation | Starts in `Preferred_Language`, replies in native script; `switch_language` tool changes the speech-recognition and voice locale mid-call without losing the cart | `agent.py`, UI |
 | Personalisation | Refers to the last order quantity per SKU; leads with the 2–3 most urgent items | `business_logic.recommendations` |
 | Product discovery | Catalogue search with colloquial terms (nariyal tel, chhoti bottle, deo) and ambiguity flag | `business_logic.search_products` |
@@ -25,9 +25,10 @@ The core design choice: **the LLM owns the conversation; code owns every number 
 | Inventory awareness | Every suggestion and every order line checked against the retailer's mapped distributor stock, net of orders already placed in the session | `order_state.available` |
 | Order capture | SKU + quantity + unit (piece, dozen/darjan, litre, kg); box/case/peti is rejected until clarified | `business_logic.normalise_quantity` |
 | Order validation | SKU exists, MOQ, stock, whole units; re-validated at commit | `order_state.place_order` |
+| Hosted demo | Render (Frankfurt; Gemini rejects Render's Singapore region), Postgres for orders/events/replays, `/health` check, daily call cap, keep-awake ping during the day | `render.yaml`, `.github/workflows/` |
 | Order confirmation | Order can only be placed if the **current** version of the cart was read back; any change after a read-back forces a new read-back | version counter in `CallSession` |
-| Structured output | JSON order with retailer, distributor, lines, billing price, value, confirmation utterance and status | `output/orders/*.json` |
-| Exception handling | Callback, complaint, human escalation, do-not-call, market insight, wrong person, refusal fallback: each logged as a typed event | `output/call_events.jsonl` |
+| Structured output | JSON order with retailer, distributor, lines, billing price, value, confirmation utterance and status; one order per call (database key), survives restarts; DMS hand-off simulated (`QUEUED_FOR_DMS`) | `store.py` (Postgres on Render, SQLite locally) |
+| Exception handling | Callback, complaint, human escalation, do-not-call, market insight, wrong person, refusal fallback: each logged as a typed event; complaints get a complaint number the agent reads out | `store.py` (events table) |
 
 Sample structured order (produced by the prototype):
 

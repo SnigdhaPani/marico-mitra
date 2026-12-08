@@ -42,3 +42,18 @@ def test_complaint_flow_hands_control_back_to_retailer():
     p = agent.system_prompt("female")
     assert "क्या आप अभी नए ऑर्डर के बारे में भी बात करना चाहेंगे?" in p
     assert "do NOT mention a ticket" in p
+
+
+def test_ai_failure_undoes_the_turn_so_retailer_can_repeat():
+    import pytest
+
+    class Boom:
+        def __init__(self): self.history = []
+        def add_user_text(self, t): self.history.append(t)
+        def step(self): raise TimeoutError("AI busy")
+
+    a = _agent()
+    a.llm, a.transcript = Boom(), []
+    with pytest.raises(TimeoutError):
+        a.respond("Parachute 10 piece")
+    assert a.llm.history == [] and a.transcript == []

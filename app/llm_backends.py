@@ -99,7 +99,7 @@ def _gemini_client(api_key: str | None = None):
     if api_key not in _gemini_clients:
         # No silent SDK retries: if a model is busy we move to the next model immediately (voice needs low latency)
         _gemini_clients[api_key] = genai.Client(api_key=api_key, http_options=types.HttpOptions(
-            retry_options=types.HttpRetryOptions(attempts=1), timeout=30000))
+            retry_options=types.HttpRetryOptions(attempts=1), timeout=25000))
     return _gemini_clients[api_key]
 
 
@@ -110,8 +110,12 @@ def gemini_generate(contents, config, chain: list[str], key: str = "agent"):
     start = _gemini_preferred.get(key)
     order = ([start] if start in pairs else []) + [p for p in pairs if p != start]
     last = None
+    t0 = time.time()
+    budget = 150 if key == "sim" else 55             # a live caller should never wait more than about a minute
     for attempt in range(2):                       # second pass after a short wait (free-tier per-minute limits)
         for k, m in order:
+            if last is not None and time.time() - t0 > budget:
+                raise last
             try:
                 r = _gemini_client(k).models.generate_content(model=m, contents=contents, config=config)
                 _gemini_preferred[key] = (k, m)

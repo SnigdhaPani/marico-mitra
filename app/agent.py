@@ -294,12 +294,23 @@ class TelecallAgent:
             self.transcript.append({"speaker": "retailer", "text": retailer_text})
         else:
             text = "[The retailer has picked up the phone and said 'Hello?'. Begin the call.]"
+        hist = getattr(self.llm, "history", None) if hasattr(self.llm, "history") else getattr(self.llm, "messages", None)
+        hist_len = len(hist) if hist is not None else None
         self.llm.add_user_text(text)
 
         calls, spoken = [], []
         for _ in range(12):  # tool-use iterations per turn
             ts = time.time()
-            step = self.llm.step()
+            try:
+                step = self.llm.step()
+            except Exception:
+                # AI service failed (busy/timeout). If nothing happened yet this turn, undo the turn so the retailer can
+                # simply say it again without the model seeing it twice. If tools already ran, keep their results.
+                if not calls and hist is not None:
+                    del hist[hist_len:]
+                    if retailer_text != "__CALL_CONNECTED__" and self.transcript and self.transcript[-1]["speaker"] == "retailer":
+                        self.transcript.pop()
+                raise
             log.info("step model=%s %.2fs tools=%s", step.model, time.time() - ts, [u.name for u in step.uses])
             if step.refused:
                 p = PERSONAS[self.persona]
