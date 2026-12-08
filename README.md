@@ -5,7 +5,8 @@ who it is speaking to, recommends a stock-checked replenishment order plus one c
 objections, reads the order back, takes explicit confirmation and writes a structured order for the distributor system.
 Built on the synthetic data pack from the challenge.
 
-**Live demo:** https://marico-mitra.onrender.com *(open in Chrome on a laptop; allow the microphone)*
+**Live demo:** https://marico-mitra.vercel.app *(open in Chrome on a laptop; allow the microphone)*  
+Backup link: https://marico-mitra.onrender.com *(may take a minute to wake up)*
 
 | Deliverable | Where |
 |---|---|
