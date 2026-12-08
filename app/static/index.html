@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Marico Mitra</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg:#f7f3ee; --card:#fff; --ink:#2b2a33; --mute:#8a8494; --line:#ece6df;
+    --peach:#fde2d4; --mint:#d8f0e3; --lav:#e6e0f8; --butter:#fbf0c9; --sky:#dbeafc; --rose:#f9dbe4; --sage:#e3ebd5;
+    --ok:#2f855a; --bad:#c0392b; --warn:#b7791f; --shadow:0 1px 2px rgba(43,42,51,.04), 0 8px 24px rgba(43,42,51,.06);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 ui-sans-serif, -apple-system, "SF Pro Text", "Segoe UI", "Noto Sans", "Noto Sans Devanagari", sans-serif; }
+  button { font:inherit; color:inherit; cursor:pointer; border:0; background:none; }
+  button:disabled { opacity:.35; cursor:not-allowed; }
+  .muted { color:var(--mute); }
+
+  /* top bar */
+  .top { display:flex; align-items:center; gap:18px; padding:14px 22px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:18px; letter-spacing:-.01em; }
+  .brand i { width:34px; height:34px; border-radius:50%; background:var(--ink); color:#fff; display:grid; place-items:center; font-style:normal; font-size:15px; }
+  .seg { display:flex; gap:4px; background:#fff; padding:4px; border-radius:99px; box-shadow:var(--shadow); margin:0 auto; }
+  .persona { display:flex; gap:2px; background:#fff; border-radius:99px; padding:3px; box-shadow:var(--shadow); margin-left:6px; }
+  .persona button { padding:4px 12px; border-radius:99px; font-size:12px; font-weight:600; color:var(--mute); }
+  .persona button.on { background:var(--peach); color:var(--ink); }
+  .seg button { padding:8px 18px; border-radius:99px; font-weight:600; color:var(--mute); }
+  .seg button.on { background:var(--ink); color:#fff; }
+  .stats { display:flex; gap:8px; }
+  .stat { background:#fff; border-radius:99px; padding:6px 14px; box-shadow:var(--shadow); font-size:13px; white-space:nowrap; }
+  .stat b { font-weight:700; }
+  .live { display:inline-block; width:7px; height:7px; border-radius:50%; background:#38a169; margin-right:6px; vertical-align:middle; }
+
+  /* views */
+  .view { display:none; padding:4px 22px 22px; }
+  .view.on { display:block; }
+  .chips { display:flex; gap:8px; margin:6px 0 16px; flex-wrap:wrap; }
+  .chip { padding:6px 14px; border-radius:99px; background:#fff; box-shadow:var(--shadow); font-size:13px; font-weight:600; color:var(--mute); }
+  .chip.on { background:var(--ink); color:#fff; }
+
+  /* pinterest masonry */
+  .masonry { columns: 260px; column-gap:16px; }
+  .pin { break-inside:avoid; margin:0 0 16px; border-radius:22px; padding:18px; box-shadow:var(--shadow); transition:transform .15s ease; }
+  .pin:hover { transform:translateY(-3px); }
+  .pin .ico { font-size:30px; line-height:1; }
+  .pin h4 { margin:12px 0 4px; font-size:16px; letter-spacing:-.01em; }
+  .pin p { margin:0 0 12px; font-size:13px; color:#55525e; }
+  .pin .who { font-size:12px; color:#6f6a78; margin-bottom:12px; }
+  .pin .acts { display:flex; gap:8px; }
+  .pill { display:inline-block; padding:3px 10px; border-radius:99px; font-size:11.5px; font-weight:600; background:rgba(255,255,255,.7); }
+  .pill.ok { background:#dcf3e6; color:var(--ok); } .pill.bad { background:#fbe1dd; color:var(--bad); } .pill.warn { background:#fbefd2; color:var(--warn); }
+  .btn { padding:8px 16px; border-radius:99px; font-weight:600; font-size:13px; background:#fff; }
+  .btn.dark { background:var(--ink); color:#fff; }
+  .btn.green { background:#38a169; color:#fff; } .btn.red { background:var(--bad); color:#fff; }
+
+  /* workspace */
+  .work { display:grid; grid-template-columns: 300px minmax(380px,1fr) 340px; gap:16px; height:calc(100vh - 82px); }
+  .work.focus { grid-template-columns: minmax(380px,1fr) 360px; }
+  .work.focus #listCard { display:none; }
+  .card { background:var(--card); border-radius:24px; box-shadow:var(--shadow); display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+  .scroll { overflow:auto; flex:1; min-height:0; }
+
+  .list .chips { padding:14px 14px 0; margin:0 0 8px; }
+  .item { display:flex; gap:12px; align-items:center; padding:10px 14px; margin:2px 8px; border-radius:16px; cursor:pointer; }
+  .item:hover { background:#faf7f3; } .item.sel { background:var(--lav); }
+  .av { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:13px; flex:none; color:#3d3a46; }
+  .item .n { font-weight:600; font-size:13.5px; } .item .s { font-size:12px; color:var(--mute); }
+  .item .end { margin-left:auto; text-align:right; font-size:11px; }
+
+  .callhead { display:flex; align-items:center; gap:12px; padding:16px 18px 12px; }
+  .callhead .av { width:46px; height:46px; font-size:15px; }
+  .callhead .t { font-weight:700; font-size:16px; letter-spacing:-.01em; } .callhead .s { font-size:12.5px; color:var(--mute); }
+  .callhead .right { margin-left:auto; display:flex; align-items:center; gap:10px; }
+  .timer { font-variant-numeric:tabular-nums; font-size:12px; color:var(--mute); }
+  .back { width:34px; height:34px; border-radius:50%; background:#f3efe9; font-size:16px; }
+  .brief { margin:0 18px 8px; padding:12px 14px; border-radius:16px; font-size:13px; }
+  .brief b { display:block; margin-bottom:2px; }
+
+  #chat { padding:10px 18px 18px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:80%; padding:11px 15px; border-radius:20px; white-space:pre-wrap; font-size:14.5px; }
+  .msg.agent { background:#f1eefb; align-self:flex-start; border-bottom-left-radius:6px; }
+  .msg.retailer { background:#f4f1ec; align-self:flex-end; border-bottom-right-radius:6px; }
+  .msg.retailer.ai { background:var(--peach); }
+  .msg .meta { font-size:11px; color:var(--mute); margin-top:5px; }
+  .sys { align-self:center; font-size:12px; color:var(--mute); padding:2px 12px; background:#f7f3ee; border-radius:99px; }
+  .typing span { display:inline-block; width:6px; height:6px; margin:0 2px; border-radius:50%; background:#a8a2b2; animation:b 1s infinite; }
+  .typing span:nth-child(2){animation-delay:.15s} .typing span:nth-child(3){animation-delay:.3s}
+  @keyframes b { 50% { transform:translateY(-4px); } }
+  .verdict { align-self:stretch; border-radius:18px; padding:14px 16px; font-size:13px; }
+  .verdict.pass { background:var(--mint); } .verdict.fail { background:var(--rose); }
+  .verdict b { font-size:15px; display:block; }
+  .empty { margin:auto; text-align:center; color:var(--mute); padding:30px; }
+  .empty .big { font-size:44px; margin-bottom:8px; }
+
+  .curve { display:flex; gap:6px; overflow-x:auto; padding:8px 18px 4px; scrollbar-width:none; }
+  .curve::-webkit-scrollbar { display:none; }
+  .curve button { flex:none; padding:6px 12px; border-radius:99px; background:#f7f3ee; font-size:12.5px; }
+  .curve button:hover { background:var(--butter); }
+  .composer { display:flex; gap:8px; align-items:center; padding:10px 14px 14px; position:relative; }
+  .composer input { flex:1; min-width:0; padding:12px 16px; border-radius:99px; border:0; background:#f7f3ee; font:inherit; outline:none; }
+  .round { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font-size:18px; flex:none; background:#f7f3ee; }
+  .round.green { background:#38a169; color:#fff; } .round.red { background:var(--bad); color:#fff; } .round.rec { background:var(--bad); color:#fff; animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 8px rgba(192,57,43,.15); } }
+  .pop { position:absolute; bottom:64px; right:14px; background:#fff; border-radius:18px; box-shadow:0 12px 40px rgba(0,0,0,.14); padding:14px; display:none; flex-direction:column; gap:10px; font-size:13px; z-index:5; }
+  .pop.on { display:flex; }
+  .vt { border-top:1px solid var(--line); padding-top:10px; display:flex; flex-direction:column; gap:8px; width:280px; }
+  .vt input { padding:8px 12px; border-radius:12px; border:1px solid var(--line); font:inherit; }
+  .vt .btn { background:#f7f3ee; } .vt .btn.dark { background:var(--ink); }
+  .pop select { padding:6px; border-radius:10px; border:1px solid var(--line); font:inherit; }
+
+  .side .sec { padding:16px 18px; }
+  .side h5 { margin:0 0 10px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); }
+  .steps { display:flex; justify-content:space-between; position:relative; }
+  .steps::before { content:""; position:absolute; top:13px; left:14px; right:14px; height:2px; background:#efe9e2; }
+  .step { position:relative; text-align:center; font-size:11px; color:var(--mute); width:25%; }
+  .step i { display:grid; place-items:center; width:28px; height:28px; margin:0 auto 4px; border-radius:50%; background:#efe9e2; font-style:normal; font-size:12px; }
+  .step.on { color:var(--ink); font-weight:600; } .step.on i { background:#38a169; color:#fff; }
+  .step.alert i { background:var(--bad); color:#fff; }
+  .line { display:flex; justify-content:space-between; gap:10px; padding:7px 0; font-size:13px; border-bottom:1px dashed var(--line); }
+  .line:last-child { border:0; }
+  .total { display:flex; justify-content:space-between; align-items:baseline; margin-top:10px; }
+  .total b { font-size:22px; letter-spacing:-.02em; }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; }
+  .tag { padding:4px 10px; border-radius:99px; font-size:11.5px; font-weight:600; background:#f3efe9; }
+  .tag.bad { background:var(--rose); } .tag.ok { background:var(--mint); } .tag.warn { background:var(--butter); } .tag.lav { background:var(--lav); }
+  details summary { cursor:pointer; font-size:12px; color:var(--mute); list-style:none; }
+  details summary::before { content:"▸ "; } details[open] summary::before { content:"▾ "; }
+  pre { font-size:11px; background:#2b2a33; color:#f3efe9; padding:12px; border-radius:14px; overflow:auto; max-height:260px; white-space:pre-wrap; margin:8px 0 0; }
+
+  @media (max-width:1200px) { .work { grid-template-columns: 250px minmax(340px,1fr) 300px; } .stats .hide-s { display:none; } }
+  @media (max-width:950px) { .work, .work.focus { grid-template-columns:1fr; height:auto; } .card { height:78vh; } .top { flex-wrap:wrap; } .seg { margin:0; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><i>M</i>Marico Mitra
+    <div class="persona" title="Agent persona"><button data-p="female" class="on">Meera</button><button data-p="male">Sagar</button></div></div>
+  <nav class="seg"><button data-v="calls" class="on">Calls</button><button data-v="lab">Test lab</button><button data-v="rec">Replays</button></nav>
+  <div class="stats">
+    <span class="stat"><b id="kDue">–</b> due</span>
+    <span class="stat hide-s"><b id="kOrders">–</b> orders · <b id="kValue">–</b></span>
+    <span class="stat"><span class="live"></span><b id="kAI">–</b></span>
+  </div>
+</div>
+
+<!-- Test lab -->
+<section class="view" id="v-lab">
+  <div class="chips"><button class="chip on" data-l="surprise">Interview surprises</button><button class="chip" data-l="all">All scenarios</button></div>
+  <div class="masonry" id="lab"></div>
+</section>
+
+<!-- Replays -->
+<section class="view" id="v-rec">
+  <div class="chips"><span class="chip on">Saved calls · play offline, no AI needed</span></div>
+  <div class="masonry" id="recs"></div>
+</section>
+
+<!-- Calls workspace (also used by Test lab and Replays) -->
+<section class="view on" id="v-work">
+  <div class="work" id="work">
+    <div class="card list" id="listCard">
+      <div class="chips"><button class="chip on" data-f="due">Due</button><button class="chip" data-f="all">All</button><button class="chip" data-f="dnc">Blocked</button></div>
+      <div class="scroll" id="plan"></div>
+    </div>
+
+    <div class="card">
+      <div class="callhead">
+        <button class="back" id="backBtn" style="display:none">←</button>
+        <div class="av" id="cAv" style="background:var(--lav)">☎</div>
+        <div><div class="t" id="cName">Pick a store</div><div class="s" id="cSub">&nbsp;</div></div>
+        <div class="right"><span class="timer" id="cTimer"></span><span class="pill" id="cStatus"></span></div>
+      </div>
+      <div id="brief"></div>
+      <div class="scroll" id="chat"><div class="empty"><div class="big">📞</div>Choose a store to call</div></div>
+      <div class="curve" id="curve"></div>
+      <div class="composer">
+        <button class="round green" id="callBtn" title="Call" disabled>📞</button>
+        <input id="txt" placeholder="Reply as the retailer…" disabled>
+        <button class="round" id="micBtn" title="Speak" disabled>🎤</button>
+        <button class="round" id="setBtn" title="Settings">⚙</button>
+        <div class="pop" id="pop">
+          <label>Retailer speaks <select id="sttLang"></select></label>
+          <label><input type="checkbox" id="ttsOn" checked> Agent voice</label>
+          <label><input type="checkbox" id="neural" checked> Natural voice</label>
+          <label><input type="checkbox" id="handsFree"> Hands-free mic</label>
+          <div class="vt">
+            <b>Voice test</b> <span class="muted" id="vtEngine"></span>
+            <select id="vtLang"></select>
+            <input id="vtText" value="नमस्ते जी! Parachute दो सौ ml के बारह पीस भेज दूँ?">
+            <div style="display:flex;gap:6px"><button class="btn dark" id="vtSpeak">▶ Speak</button><button class="btn" id="vtMic">🎤 Test mic</button></div>
+            <div class="muted" id="vtOut"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card side"><div class="scroll" id="side"></div></div>
+  </div>
+</section>
+
+<script>
+const LOCALES = {"Hindi":"hi-IN","English":"en-IN","Tamil":"ta-IN","Telugu":"te-IN","Kannada":"kn-IN","Malayalam":"ml-IN","Marathi":"mr-IN","Gujarati":"gu-IN","Bengali":"bn-IN","Odia":"or-IN","Assamese":"as-IN"};
+const PASTEL = ["var(--peach)","var(--mint)","var(--lav)","var(--butter)","var(--sky)","var(--rose)","var(--sage)"];
+const ICON = {CS01:"🛒",CS02:"⏰",CS03:"🚫",CS04:"🔁",CS05:"🔤",CS06:"😠",CS07:"📦",CS08:"💸",CS09:"🙅",CS10:"🙋",CS11:"🤏",CS12:"🧴",CS13:"📉",
+              CS14:"✨",CS15:"❓",CS16:"⛔",CS17:"✏️",CS18:"🔇",CS19:"📣","X-DOZEN":"🥚","X-PRICE":"🏷️","LANG-TA":"🌏"};
+const CURVE = [
+  ["✅ It's me", "Haan ji, main hi bol raha hoon. Boliye."],
+  ["🔤 English", "Can we talk in English please?"],
+  ["🚫 Out of stock", "Parachute 200 ml ke 10 piece chahiye."],
+  ["😠 Complaint", "Pichhli baar 12 ki jagah sirf 6 piece aaye the."],
+  ["📦 2 boxes", "Parachute ke 2 box bhej do."],
+  ["🔁 Make it 15", "Nahi nahi, 10 nahi 15 kar do."],
+  ["🥚 1 dozen", "Ek darjan aur bhej do."],
+  ["💸 Discount", "10 percent extra discount do toh order karunga."],
+  ["⏰ Call at 5", "Abhi busy hoon, 5 baje ke baad call karna."],
+  ["🙋 Human", "Mujhe sales wale bhaiya se baat karni hai."],
+  ["❓ Wrong person", "Main owner nahi hoon, main customer hoon."],
+  ["⛔ Don't call", "Mujhe dobara call mat karna."],
+  ["👍 Confirm", "Haan ji, confirm kar dijiye."],
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const rupee = n => "₹" + Number(n||0).toLocaleString("en-IN");
+const initials = s => s.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+const tint = s => PASTEL[[...s].reduce((a,c)=>a+c.charCodeAt(0),0) % PASTEL.length];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+for (const [k,v] of Object.entries(LOCALES)) $("sttLang").add(new Option(k, v));
+
+let plan=[], scen=[], filter="due", labFilter="surprise", view="calls";
+let selected=null, scenario=null, callId=null, lastCallId=null, busy=false, auto=false, stop=false, replaying=false;
+let aiOn=true, persona="female", agentLocale="hi-IN", timerInt=null, usedTools=new Set();
+
+// ---------- navigation ----------
+function show(v) {
+  view = v;
+  document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.v === v || (v==="work" && b.dataset.v===returnTo)));
+  $("v-lab").classList.toggle("on", v==="lab"); $("v-rec").classList.toggle("on", v==="rec");
+  $("v-work").classList.toggle("on", v==="calls" || v==="work");
+  $("work").classList.toggle("focus", v==="work"); $("backBtn").style.display = v==="work" ? "" : "none";
+  if (v==="rec") loadRecs();
+}
+let returnTo = "calls";
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => { if (!auto && !replaying) { returnTo = b.dataset.v; show(b.dataset.v); } });
+$("backBtn").onclick = () => { stop = true; if (!auto && !replaying) show(returnTo); };
+document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => {
+  if (callId || auto || replaying) return;                         // can't swap voices mid-call
+  persona = b.dataset.p; document.querySelectorAll("[data-p]").forEach(x => x.classList.toggle("on", x === b));
+});
+$("setBtn").onclick = () => $("pop").classList.toggle("on");
+
+// ---------- data ----------
+async function loadSummary() {
+  const s = await (await fetch("/api/summary")).json();
+  $("kDue").textContent = s.due; $("kOrders").textContent = s.orders; $("kValue").textContent = rupee(s.order_value);
+  $("kAI").textContent = ({gemini:"Gemini", claude:"Claude"}[s.provider] || "Offline") + (s.voice === "sarvam" ? " · Sarvam" : "");
+  sttMode = s.stt; inputs(!$("txt").disabled);
+  aiOn = s.provider !== "none"; if (!aiOn) $("callBtn").disabled = true;
+}
+async function loadPlan() { plan = await (await fetch("/api/call-plan")).json(); renderPlan(); }
+function renderPlan() {
+  const rows = plan.filter(r => filter==="all" || (filter==="due" ? r.eligible : r.reason.includes("Do-not")));
+  $("plan").innerHTML = rows.map(r => `
+    <div class="item ${selected===r.Retailer_ID && !scenario ? 'sel':''}" data-id="${r.Retailer_ID}">
+      <div class="av" style="background:${tint(r.Retailer_Name)}">${initials(r.Retailer_Name)}</div>
+      <div><div class="n">${esc(r.Retailer_Name)}</div><div class="s">${r.City} · ${r.Language}</div></div>
+      <div class="end">${r.eligible ? `<span class="pill ok">${r.days_since_last_order}d</span>` : r.reason.includes("Do-not") ? `<span class="pill bad">blocked</span>` : `<span class="muted">${r.days_since_last_order}d</span>`}</div>
+    </div>`).join("") || `<div class="empty">Nothing here</div>`;
+  document.querySelectorAll("#plan .item").forEach(el => el.onclick = () => pick(el.dataset.id, null));
+}
+document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter=b.dataset.f; document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b)); renderPlan(); });
+
+async function loadLab() { scen = await (await fetch("/api/scenarios")).json(); renderLab(); }
+function renderLab() {
+  $("lab").innerHTML = scen.filter(s => labFilter==="all" || s.surprise).map((s,i) => `
+    <div class="pin" style="background:${PASTEL[i % PASTEL.length]}">
+      <div class="ico">${ICON[s.sid] || "📞"}</div>
+      <h4>${esc(s.name)}</h4>
+      <p>${esc(s.setup)}</p>
+      <div class="who">${esc(s.retailer_name)} · ${s.language}</div>
+      <div class="acts"><button class="btn dark" data-auto="${s.sid}">▶ Watch</button><button class="btn" data-self="${s.sid}">🎭 Play</button></div>
+    </div>`).join("");
+  document.querySelectorAll("[data-auto]").forEach(b => b.onclick = () => runScenario(b.dataset.auto, true));
+  document.querySelectorAll("[data-self]").forEach(b => b.onclick = () => runScenario(b.dataset.self, false));
+}
+document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { labFilter=b.dataset.l; document.querySelectorAll("[data-l]").forEach(x=>x.classList.toggle("on",x===b)); renderLab(); });
+
+async function loadRecs() {
+  const recs = await (await fetch("/api/recordings")).json();
+  $("recs").innerHTML = recs.map((r,i) => {
+    const s = scen.find(x => x.sid === r.sid);
+    const st = r.status==="ORDER_PLACED" ? `<span class="pill ok">Order ${rupee(r.total)}</span>` : `<span class="pill">${esc((r.status||"").replaceAll("_"," ").toLowerCase())}</span>`;
+    const res = r.result ? (r.result.pass ? `<span class="pill ok">✓ passed</span>` : `<span class="pill bad">✗ failed</span>`) : "";
+    return `<div class="pin" style="background:${PASTEL[i % PASTEL.length]}">
+      <div class="ico">${s ? (ICON[s.sid]||"📞") : "📞"}</div>
+      <h4>${esc(s ? s.name : r.retailer_name)}</h4>
+      <div class="who">${esc(r.retailer_name)} · ${r.language} · ${r.persona === "male" ? "Sagar" : "Meera"}</div>
+      <div class="acts" style="margin-bottom:12px">${st} ${res}</div>
+      <div class="acts"><button class="btn dark" data-rp="${r.call_id}">▶ Replay</button></div></div>`;
+  }).join("") || `<div class="empty"><div class="big">🎞️</div>Calls you make are saved here automatically</div>`;
+  document.querySelectorAll("[data-rp]").forEach(b => b.onclick = () => replay(b.dataset.rp));
+}
+
+// ---------- pick a store ----------
+async function pick(id, sc, opts={}) {
+  if (auto || busy || replaying) return;
+  selected = id; scenario = sc; callId = null; clearInterval(timerInt); $("cTimer").textContent = ""; usedTools = new Set();
+  renderPlan();
+  const d = await (await fetch(`/api/retailer/${id}`)).json(); const r = d.retailer;
+  $("cAv").textContent = initials(r.Retailer_Name); $("cAv").style.background = tint(r.Retailer_Name);
+  $("cName").textContent = r.Retailer_Name; $("cSub").textContent = `${r.City} · ${r.Preferred_Language} · ${r.Outlet_Type} · 🕑 ${r.Preferred_Calling_Window}`;
+  agentLocale = r.Locale; $("sttLang").value = r.Locale;
+  $("brief").innerHTML = sc ? `<div class="brief" style="background:var(--butter)"><b>${ICON[sc.sid]||"🧪"} ${esc(sc.name)}</b>${esc(sc.expected)}</div>` : "";
+  $("chat").innerHTML = opts.replay ? "" : `<div class="empty"><div class="big">📞</div>Press call to start</div>`;
+  if (!opts.replay && !aiOn) $("chat").innerHTML = `<div class="empty"><div class="big">🔌</div>Calls need an AI key (GEMINI_API_KEY in .env).<br>Without it you can still use ⚙ Voice test and Replays.</div>`;
+  status(""); $("callBtn").disabled = !!opts.replay || !aiOn; setCallBtn(false); inputs(false); renderCurve(); precall(d);
+}
+function precall(d) {
+  const r = d.retailer, rec = d.recommendations;
+  $("side").innerHTML = `
+    ${r.Do_Not_Call_Flag==="Yes" ? `<div class="sec"><span class="tag bad">⛔ Do not call</span></div>` : ""}
+    <div class="sec"><h5>Meera will suggest</h5>
+      ${rec.replenishment.map(x => `<div class="line"><span>${esc(x.Product)}</span><span>${x.Stock_Available===0 ? '<span class="tag bad">out of stock</span>' : `<b>${x.suggested_units}</b> <span class="muted">pcs</span>`}</span></div>`).join("")}
+      ${rec.cross_sell ? `<div class="line"><span>✨ ${esc(rec.cross_sell.Product)}</span><span class="tag ok">${rec.cross_sell.Retailer_Margin_Pct}% margin</span></div>` : ""}
+    </div>
+    <div class="sec"><h5>Store</h5><div class="tags">
+      <span class="tag">${r.Retailer_Segment} value</span><span class="tag">every ${r.Purchase_Frequency_Days} days</span>
+      <span class="tag">~${rupee(r.Typical_Order_Value_INR)}</span>${r.Preferred_Brands.map(b=>`<span class="tag lav">${b}</span>`).join("")}</div></div>`;
+}
+function renderCurve() {
+  $("curve").innerHTML = CURVE.map(([l],i) => `<button data-c="${i}">${l}</button>`).join("");
+  document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { if (callId && !busy && !auto) send(CURVE[b.dataset.c][1]); });
+}
+
+// ---------- calling ----------
+function setCallBtn(live) { const b = $("callBtn"); b.className = "round " + (live ? "red" : "green"); b.textContent = live ? "✕" : "📞"; b.title = live ? "Stop" : "Call"; }
+$("callBtn").onclick = () => { if (auto) { stop = true; return; } if (!callId) startCall(); };
+function status(t, k) { $("cStatus").className = "pill " + (k||""); $("cStatus").textContent = t; $("cStatus").style.display = t ? "" : "none"; }
+async function startCall(override=false) {
+  $("callBtn").disabled = true; status("Ringing", "warn"); $("chat").innerHTML = ""; usedTools = new Set();
+  typing();
+  const res = await fetch("/api/call/start", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({retailer_id: selected, sid: scenario?.sid, persona, override_window: override || !!scenario})});
+  untype(); $("callBtn").disabled = false;
+  if (!res.ok) {
+    const detail = (await res.json()).detail;
+    if (res.status === 409) {                                       // outside the shop's calling window
+      sys("🕑 " + detail); status("Waiting", "warn");
+      const b = document.createElement("button"); b.className = "btn dark"; b.style.alignSelf = "center"; b.textContent = "Call anyway (demo)";
+      b.onclick = () => startCall(true); $("chat").appendChild(b); return;
+    }
+    sys("⛔ " + detail); status("Blocked", "bad"); return;
+  }
+  const t0 = Date.now(); timerInt = setInterval(() => { const s = Math.floor((Date.now()-t0)/1000); $("cTimer").textContent = `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; }, 1000);
+  prepFillers();
+  await onTurn(await res.json());
+}
+async function runScenario(sid, isAuto) {
+  if (auto || busy || replaying) return;
+  if (!aiOn) { alert("Test lab calls need an AI key (GEMINI_API_KEY in .env). Voice test and Replays work without it."); return; }
+  const s = scen.find(x => x.sid === sid); returnTo = "lab"; show("work");
+  await pick(s.retailer_id, s); await startCall();
+  if (isAuto && callId) autoLoop(sid);
+}
+async function autoLoop(sid) {
+  auto = true; stop = false; setCallBtn(true); inputs(false);
+  for (let i = 0; i < 14 && callId && !stop; i++) {
+    typing(true);
+    const r = await fetch(`/api/call/${callId}/auto-retailer`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({sid})});
+    untype();
+    if (!r.ok) { sys((await r.json()).detail); break; }
+    const a = await r.json();
+    if (a.hangup) { sys("Retailer hung up"); break; }
+    await send(a.text, a.confidence, true);
+  }
+  auto = false; setCallBtn(false); if (callId) inputs(true);
+  verdict(await (await fetch(`/api/call/${lastCallId}/check/${sid}`)).json());
+  loadSummary();
+}
+function verdict(r) {
+  const el = document.createElement("div"); el.className = "verdict " + (r.pass ? "pass" : "fail");
+  el.innerHTML = `<b>${r.pass ? "✓ Passed" : "✗ Failed"}</b>${esc(r.detail)}`; $("chat").appendChild(el); $("chat").scrollTop = 1e9;
+}
+async function send(text, conf=null, ai=false, heard="") {
+  if (!text.trim() || !callId || busy) return;
+  busy = true; inputs(false); bubble("retailer" + (ai ? " ai" : ""), text, heard || (conf!=null ? `heard with ${Math.round(conf*100)}% confidence` : ""));
+  typing();
+  turnsSinceFiller++;
+  const filler = setTimeout(playFiller, 4000);
+  try {
+    const res = await fetch(`/api/call/${callId}/say`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text, confidence: conf, ai})});
+    clearTimeout(filler); untype();
+    if (!res.ok) { sys((await res.json()).detail); if (!auto) inputs(true); return; }
+    busy = false; await onTurn(await res.json());
+  } finally { clearTimeout(filler); busy = false; }
+}
+async function onTurn(d) {
+  callId = d.call_id; lastCallId = d.call_id; status("Live", "ok"); setCallBtn(auto);
+  const spoken = renderTurn(d);
+  if (d.ended) {
+    sys("Call ended"); status(d.state.status.replaceAll("_"," ").toLowerCase(), d.state.status==="ORDER_PLACED" ? "ok" : "warn");
+    clearInterval(timerInt); callId = null; inputs(false); setCallBtn(false); loadSummary();
+    if (scenario && !auto) verdict(await (await fetch(`/api/call/${lastCallId}/check/${scenario.sid}`)).json());
+    await spoken; return;
+  }
+  if (!auto) inputs(true);
+  await spoken;
+  if (!auto && $("handsFree").checked && canListen() && callId) listen();
+}
+function renderTurn(d, isReplay=false) {
+  const tools = d.tool_calls.map(c => c.tool.replaceAll("_"," ")).join(" · ");
+  bubble("agent", d.reply || "…", [d.latency_s && !isReplay ? d.latency_s + "s" : "", tools ? "⚙ " + tools : ""].filter(Boolean).join("   "));
+  if (d.locale && d.locale !== agentLocale) { agentLocale = d.locale; $("sttLang").value = d.locale; sys("Switched language"); }
+  d.tool_calls.forEach(c => usedTools.add(c.tool));
+  side(d.state, d.tool_calls);
+  if (isReplay) return speakAsync(d.reply);
+  if (d.locale && d.locale !== fillerLocale) prepFillers();
+  return fillerDone.then(() => speakAsync(d.reply));     // never cut a filler off mid-word
+}
+
+// ---------- replay (offline) ----------
+async function replay(id) {
+  if (auto || busy || replaying) return;
+  const rec = await (await fetch(`/api/recordings/${id}`)).json();
+  const sc = scen.find(x => x.sid === rec.sid) || null;
+  returnTo = "rec"; show("work"); await pick(rec.retailer_id, sc, {replay:true});
+  const keep = persona; persona = rec.persona || "female";
+  replaying = true; stop = false; status("Replay", "warn");
+  for (const t of rec.turns) {
+    if (stop) break;
+    if (t.retailer) { bubble("retailer" + (t.ai ? " ai" : ""), t.retailer); await sleep(700); }
+    typing(); await sleep(900); untype();
+    const p = t.payload; const voiced = renderTurn(p, true);
+    await ($("ttsOn").checked ? voiced : sleep(Math.min(4000, 800 + p.reply.length * 25)));
+  }
+  if (rec.result && !stop) verdict(rec.result);
+  replaying = false; persona = keep; status("Replay done", ""); $("callBtn").disabled = false;
+}
+
+// ---------- chat bits ----------
+function bubble(cls, text, meta="") {
+  const el = document.createElement("div"); el.className = "msg " + cls; el.textContent = text;
+  if (meta) { const m = document.createElement("div"); m.className = "meta"; m.textContent = meta; el.appendChild(m); }
+  $("chat").appendChild(el); $("chat").scrollTop = 1e9;
+}
+function sys(t) { const el = document.createElement("div"); el.className = "sys"; el.textContent = t; $("chat").appendChild(el); $("chat").scrollTop = 1e9; }
+function typing(ret=false) { untype(); const el = document.createElement("div"); el.id = "typing"; el.className = "msg typing " + (ret ? "retailer ai" : "agent"); el.innerHTML = "<span></span><span></span><span></span>"; $("chat").appendChild(el); $("chat").scrollTop = 1e9; }
+function untype() { $("typing")?.remove(); }
+function inputs(on) { $("txt").disabled = !on; $("micBtn").disabled = !on || !canListen(); if (on) $("txt").focus(); }
+$("txt").addEventListener("keydown", e => { if (e.key === "Enter") { const v = e.target.value; e.target.value = ""; send(v); } });
+
+function side(s, calls) {
+  const has = t => s.events.some(e => e.type === t);
+  const step = (on, icon, label, alert) => `<div class="step ${alert ? "alert" : on ? "on" : ""}"><i>${alert ? "!" : on ? "✓" : icon}</i>${label}</div>`;
+  const tone = {COMPLAINT:"bad", HUMAN_ESCALATION:"bad", DO_NOT_CALL:"bad", WRONG_PERSON:"bad", CALLBACK_SCHEDULED:"warn", MARKET_INSIGHT:"warn", ORDER_PLACED:"ok", LANGUAGE_SWITCH:"lav", RECOMMENDATION_OUTCOME:"lav"};
+  $("side").innerHTML = `
+    <div class="sec"><div class="steps">
+      ${step(s.identity_verified, "1", "Verified", has("WRONG_PERSON"))}
+      ${step(usedTools.has("check_stock") || usedTools.has("add_or_update_item"), "2", "Stock")}
+      ${step(s.read_back_current || s.status==="ORDER_PLACED", "3", "Read back")}
+      ${step(s.status==="ORDER_PLACED", "4", "Confirmed")}
+    </div></div>
+    <div class="sec"><h5>Order</h5>
+      ${s.cart.length ? s.cart.map(c => `<div class="line"><span>${esc(c.product)}${c.source==="cross_sell" ? " ✨" : ""}</span><span><b>${c.units}</b> · ${rupee(c.value_INR)}</span></div>`).join("")
+        + `<div class="total"><span class="muted">Total</span><b>${rupee(s.cart_total_INR)}</b></div>` : `<span class="muted">Empty</span>`}
+    </div>
+    ${s.events.length ? `<div class="sec"><h5>Logged</h5><div class="tags">${s.events.map(e => `<span class="tag ${tone[e.type]||""}">${e.type.replaceAll("_"," ").toLowerCase()}</span>`).join("")}</div></div>` : ""}
+    <div class="sec">
+      ${s.order ? `<details open><summary>Order sent to distributor</summary><pre>${esc(JSON.stringify(s.order, null, 2))}</pre></details>` : ""}
+      <details><summary>Behind the scenes</summary><pre>${esc(calls.map(c => `${c.tool}(${JSON.stringify(c.input)})\n→ ${JSON.stringify(c.output).slice(0,400)}`).join("\n\n") || "No tools this turn")}</pre></details>
+    </div>`;
+}
+
+// ---------- voice: listening ----------
+// Sarvam Saaras (server) when SARVAM_API_KEY is set: record -> auto-stop on a pause -> /api/stt.
+// Otherwise the browser's own speech recognition.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog = null, listening = false, sttMode = "browser", stopRec = null;
+if (SR) {
+  recog = new SR(); recog.interimResults = false;
+  recog.onresult = e => { const r = e.results[0][0]; heardCb(r.transcript, "🎙 browser", r.confidence || null); };
+  recog.onend = () => { listening = false; $("micBtn").classList.remove("rec"); };
+  recog.onerror = e => sys("Mic: " + e.error);
+}
+function canListen() { return sttMode === "sarvam" ? !!(navigator.mediaDevices && window.MediaRecorder) : !!recog; }
+function micOn(on) { listening = on; $("micBtn").classList.toggle("rec", on); }
+let heardCb = (text, heard, conf=null) => send(text, conf, false, heard);   // where recognised speech goes
+async function listen(cb) {
+  heardCb = cb || ((text, heard, conf=null) => send(text, conf, false, heard));
+  if (listening) return;
+  audio?.pause(); window.speechSynthesis && speechSynthesis.cancel();
+  if (sttMode !== "sarvam") { if (!recog) return; recog.lang = $("sttLang").value; recog.start(); micOn(true); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); }
+  catch (e) { sys("Mic: " + e.message); return; }
+  micOn(true);
+  const mr = new MediaRecorder(stream), chunks = [];
+  mr.ondataavailable = e => e.data.size && chunks.push(e.data);
+  // simple voice-activity detection: stop after ~1.3 s of silence once the retailer has spoken
+  const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Uint8Array(an.fftSize), t0 = Date.now(); let spoke = false, loudAt = t0;
+  const iv = setInterval(() => {
+    an.getByteTimeDomainData(buf); let sum = 0; for (const v of buf) { const x = (v - 128) / 128; sum += x * x; }
+    const now = Date.now(); if (Math.sqrt(sum / buf.length) > 0.035) { spoke = true; loudAt = now; }
+    if ((spoke && now - loudAt > 1300) || now - t0 > 25000 || (!spoke && now - t0 > 8000)) stopRec();
+  }, 100);
+  stopRec = () => { clearInterval(iv); if (mr.state !== "inactive") mr.stop(); };
+  mr.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop()); ctx.close(); micOn(false);
+    if (!spoke) { sys("Didn't hear anything"); inputs(true); return; }
+    typing(true);
+    const fd = new FormData(); fd.append("audio", new Blob(chunks, {type: mr.mimeType}), "speech.webm"); fd.append("locale", "auto");
+    const r = await fetch("/api/stt", {method: "POST", body: fd}); untype();
+    if (!r.ok) { sys("Sarvam unavailable, switched to browser speech"); sttMode = "browser"; inputs(true); return; }
+    const j = await r.json();
+    if (j.text && j.text.trim()) heardCb(j.text, `🎙 Sarvam${j.language ? " · " + j.language : ""}`);
+    else { sys("Didn't catch that, please repeat"); inputs(true); }
+  };
+  mr.start();
+}
+$("micBtn").onclick = () => listening ? (sttMode === "sarvam" ? stopRec?.() : recog.stop()) : listen();
+
+// ---------- waiting fillers ----------
+// Only when Meera needs > 4 s, at most once every 3 turns, never the same phrase twice in a row, pre-loaded so they play instantly.
+const FILLERS = {
+  "hi-IN": ["हाँ जी, देखती हूँ।", "अच्छा, बस देख रही हूँ।", "जी, अभी चेक करती हूँ।", "हम्म, ज़रा देखने दीजिए।"],
+  "hi-IN-male": ["हाँ जी, देखता हूँ।", "अच्छा, बस देख रहा हूँ।", "जी, अभी चेक करता हूँ।", "हम्म, ज़रा देखने दीजिए।"],
+  "mr-IN": ["हो, बघते हं।", "थांबा हं, बघते।"],
+  "mr-IN-male": ["हो, बघतो हं।", "थांबा हं, बघतो।"],
+  "en-IN": ["Sure, let me check.", "Okay, checking that.", "Hmm, give me a second."],
+};
+let fillerClips = [], fillerLocale = null, fillerLast = -1, turnsSinceFiller = 9, fillerDone = Promise.resolve();
+async function prepFillers() {
+  fillerLocale = agentLocale; fillerClips = [];
+  const list = (persona === "male" && FILLERS[agentLocale + "-male"]) || FILLERS[agentLocale] || [];
+  if (!$("ttsOn").checked || !$("neural").checked) return;
+  const clips = await Promise.all(list.map(t => fetch(`/api/tts?locale=${agentLocale}&persona=${persona}&text=${encodeURIComponent(t)}`)
+    .then(r => r.ok ? r.blob() : null).then(b => b && b.size ? URL.createObjectURL(b) : null).catch(() => null)));
+  if (fillerLocale === agentLocale) fillerClips = clips.filter(Boolean);
+}
+function playFiller() {
+  if (!$("ttsOn").checked || turnsSinceFiller < 3 || !fillerClips.length) return;
+  let i; do { i = Math.floor(Math.random() * fillerClips.length); } while (fillerClips.length > 1 && i === fillerLast);
+  fillerLast = i; turnsSinceFiller = 0;
+  const a = new Audio(fillerClips[i]);
+  fillerDone = new Promise(r => { a.onended = r; a.onerror = r; setTimeout(r, 4000); });
+  a.play().catch(() => {});
+}
+
+let audio = null;
+function speakAsync(t) { return new Promise(r => speak(t, r)); }
+function speak(text, done) {
+  if (!$("ttsOn").checked || !text) { done && done(); return; }
+  audio?.pause(); audio = null; window.speechSynthesis && speechSynthesis.cancel();
+  let fin = false; const end = () => { if (!fin) { fin = true; done && done(); } };
+  setTimeout(end, 30000);
+  if ($("neural").checked) {
+    const a = new Audio(`/api/tts?locale=${encodeURIComponent(agentLocale)}&persona=${persona}&text=${encodeURIComponent(text)}`);
+    audio = a; a.onended = end; a.onerror = () => { if (audio === a) { audio = null; browserSpeak(text, end); } };
+    a.play().catch(() => browserSpeak(text, end)); return;
+  }
+  browserSpeak(text, end);
+}
+function browserSpeak(text, done) {
+  if (!window.speechSynthesis) { done && done(); return; }
+  const u = new SpeechSynthesisUtterance(text); const vs = speechSynthesis.getVoices();
+  u.voice = vs.find(v => v.lang === agentLocale) || vs.find(v => v.lang === "en-IN") || null; u.lang = agentLocale;
+  u.onend = done; u.onerror = done; speechSynthesis.speak(u);
+}
+window.speechSynthesis && speechSynthesis.getVoices();
+// ---------- voice test (no AI needed) ----------
+for (const [k,v] of Object.entries(LOCALES)) $("vtLang").add(new Option(k, v));
+const VT_SAMPLES = {"hi-IN":"नमस्ते जी! Parachute दो सौ ml के बारह पीस भेज दूँ?", "en-IN":"Shall I send twelve pieces of Saffola Gold one litre?",
+  "ta-IN":"வணக்கம்! பாராசூட் தேங்காய் எண்ணெய் பத்து பீஸ் அனுப்பட்டுமா?", "te-IN":"నమస్కారం! పారాచూట్ కొబ్బరి నూనె పది పీసులు పంపమంటారా?",
+  "mr-IN":"नमस्कार! Parachute चे बारा पीस पाठवू का?", "bn-IN":"নমস্কার! প্যারাসুট নারকেল তেল বারোটা পাঠাবো?", "or-IN":"ନମସ୍କାର, ଆପଣଙ୍କୁ କେତେ ପିସ୍ ଦରକାର?",
+  "gu-IN":"નમસ્તે! પેરાશૂટ ના બાર પીસ મોકલું?", "kn-IN":"ನಮಸ್ಕಾರ! ಪ್ಯಾರಾಶೂಟ್ ಹತ್ತು ಪೀಸ್ ಕಳುಹಿಸಲಾ?", "ml-IN":"നമസ്കാരം! പാരച്യൂട്ട് പത്ത് പീസ് അയക്കട്ടെ?"};
+$("vtLang").onchange = () => { if (VT_SAMPLES[$("vtLang").value]) $("vtText").value = VT_SAMPLES[$("vtLang").value]; };
+$("vtSpeak").onclick = async () => {
+  const keep = agentLocale; agentLocale = $("vtLang").value; const t0 = performance.now();
+  $("vtOut").textContent = `Speaking as ${persona === "male" ? "Sagar" : "Meera"}…`;
+  await speakAsync($("vtText").value); agentLocale = keep;
+  $("vtOut").textContent = `Done (${((performance.now() - t0) / 1000).toFixed(1)}s incl. playback)`;
+};
+$("vtMic").onclick = () => {
+  if (listening) return;
+  if (!canListen()) { $("vtOut").textContent = "No microphone here (the built-in panel blocks it). Open the app in Chrome."; return; }
+  $("vtOut").textContent = "Listening… speak, then pause";
+  listen((text, heard) => { $("vtOut").textContent = `${heard}: “${text}”`; });
+};
+async function vtEngine() { const s = await (await fetch("/api/summary")).json(); $("vtEngine").textContent = s.voice === "sarvam" ? "· Sarvam" : "· free fallback voice"; }
+vtEngine();
+loadSummary(); loadPlan(); loadLab();
+</script>
+</body>
+</html>

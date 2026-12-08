@@ -1,0 +1,20 @@
+# Render Blueprint: one always-on web service running the FastAPI app.
+# Keys are NOT stored here: Render asks for them when you create the service (sync: false).
+services:
+  - type: web
+    name: marico-mitra
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.6
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: APP_PASSWORD
+        sync: false
