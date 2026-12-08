@@ -172,7 +172,7 @@
       </div>
       <div id="brief"></div>
       <div class="scroll" id="chat"><div class="empty"><div class="big">📞</div>Choose a store to call</div></div>
-      <div class="curve" id="curve"></div>
+      <div class="curve" id="curve" style="display:none"></div>
       <div class="composer">
         <button class="round green" id="callBtn" title="Call" disabled>📞</button>
         <input id="txt" placeholder="Reply as the retailer…" disabled>
@@ -183,6 +183,7 @@
           <label><input type="checkbox" id="ttsOn" checked> Agent voice</label>
           <label><input type="checkbox" id="neural" checked> Natural voice</label>
           <label><input type="checkbox" id="handsFree"> Hands-free mic</label>
+          <label><input type="checkbox" id="quickOn"> Quick test lines</label>
           <div class="vt">
             <b>Voice test</b> <span class="muted" id="vtEngine"></span>
             <select id="vtLang"></select>
@@ -326,7 +327,10 @@ function precall(d) {
       <span class="tag">${r.Retailer_Segment} value</span><span class="tag">every ${r.Purchase_Frequency_Days} days</span>
       <span class="tag">~${rupee(r.Typical_Order_Value_INR)}</span>${r.Preferred_Brands.map(b=>`<span class="tag lav">${b}</span>`).join("")}</div></div>`;
 }
+$("quickOn").checked = localStorage.getItem("quickOn") === "1";             // quick test lines: off unless turned on
+$("quickOn").onchange = () => { localStorage.setItem("quickOn", $("quickOn").checked ? "1" : "0"); renderCurve(); };
 function renderCurve() {
+  $("curve").style.display = $("quickOn").checked ? "" : "none";
   $("curve").innerHTML = CURVE.map(([l],i) => `<button data-c="${i}">${l}</button>`).join("");
   document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { if (callId && !busy && !auto) send(CURVE[b.dataset.c][1]); });
 }
