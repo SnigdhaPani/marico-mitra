@@ -83,8 +83,29 @@ UNIT_WORDS = {
 }
 
 
+# How the Devanagari voices should SAY brand and product names that the agent writes in English letters
+# (Swara reads "Saffola" as "Saa-fola"; सफ़ोला gives the right "Sa-fola"). Audio only; the screen keeps the English.
+BRAND_DEVANAGARI = {
+    "saffola": "सफ़ोला", "parachute": "पैराशूट", "advansed": "एडवांस्ड", "aloe vera": "एलोवेरा", "jasmine": "जैस्मिन",
+    "coconut oil": "कोकोनट ऑयल", "hair cream": "हेयर क्रीम", "hair gel": "हेयर जेल", "livon": "लिवॉन", "serum": "सीरम",
+    "nihar": "निहार", "naturals": "नैचुरल्स", "set wet": "सेट वेट", "deodorant": "डियोडरेंट", "gold": "गोल्ड",
+    "active": "एक्टिव", "honey": "हनी", "masala": "मसाला", "oats": "ओट्स", "peanut butter": "पीनट बटर",
+    "marico": "मैरिको", "mrp": "एम आर पी",
+}
+_BRAND_RE = re.compile(r"(?<![A-Za-z])(" + "|".join(re.escape(k).replace(r"\ ", r"\s+") for k in
+                       sorted(BRAND_DEVANAGARI, key=len, reverse=True)) + r")(?![A-Za-z])", re.IGNORECASE)
+
+
+def say_brands(text: str) -> str:
+    """'Saffola Oats अच्छा चल रहा है' -> 'सफ़ोला ओट्स अच्छा चल रहा है' when the sentence is in Devanagari."""
+    if not re.search(r"[ऀ-ॿ]", text):
+        return text
+    return _BRAND_RE.sub(lambda m: BRAND_DEVANAGARI[re.sub(r"\s+", " ", m.group(1).lower())], text)
+
+
 def spoken_text(text: str, locale: str) -> str:
     """'दो सौ ml' -> 'दो सौ एम एल', '500ml' -> '500 एम एल', '1 L' -> '1 लीटर'. Single letters (g, l) only after a number."""
+    text = say_brands(text)
     loc = speech_locale(text, locale)
     words = UNIT_WORDS.get(loc) or UNIT_WORDS.get(locale) or {}
     if not words:
