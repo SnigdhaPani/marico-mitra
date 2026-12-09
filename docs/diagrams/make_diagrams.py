@@ -77,7 +77,7 @@ def prototype_architecture():
     # voice layer
     s.region(280, 120, 300, 640, "Voice layer")
     s.box(300, 170, 260, 150, "Speech-to-text", ["Sarvam Saaras v4", "auto language detect,", "Marico brand key terms"])
-    s.box(300, 350, 260, 150, "Text-to-speech", ["Microsoft neural voices,", "one per Indian language,", "brand names said right"])
+    s.box(300, 350, 260, 150, "Text-to-speech", ["Microsoft neural voices,", "native in 8 Indian languages,", "brand names said right"])
     s.box(300, 530, 260, 200, "Fallbacks", ["Sarvam Bulbul voice (Odia,", "or if a voice fails)", "Browser speech + voice", "Typing · Replays"], dash=True, stroke=LINE)
 
     # call service
@@ -158,7 +158,7 @@ def production_architecture():
     s.arrow(1150, 660, 1230, 520, None)
     s.arrow(1150, 700, 1230, 665, None)
 
-    s.text(40, 820, "Rollout: 1 distributor (~2k outlets) → 1 state → 10 states → national. Each gate: conversion ≥ human, order accuracy ≥ 99%,",
+    s.text(40, 820, "Rollout: 1 distributor (~1,500 outlets) → 5 states (~50,000) → national (5 lakh). Each gate: conversion ≥ human, order accuracy ≥ 99%,",
            15, INK, anchor="start")
     s.text(40, 846, "complaint and opt-out rates within limits. Every new failure becomes a test scenario; prompts and models ship only if the suite passes.",
            15, INK, anchor="start")

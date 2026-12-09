@@ -11,7 +11,9 @@ For the presenter. This guide covers what to submit, how to run the 15-minute pr
 | A. Working prototype | https://marico-mitra.vercel.app (backup: https://marico-mitra.onrender.com) |
 | Code | https://github.com/SnigdhaPani/marico-mitra (public; README explains how to test) |
 | B–E. Solution document | `docs/Marico_Mitra_Solution_Document.pdf` |
-| Presentation | `docs/Marico_Mitra_Presentation.pptx` (speaker notes on every slide) |
+| Solution presentation (max 5 slides) | `docs/Marico_Mitra_Presentation.pptx` and `.pdf` (5 slides, speaker notes on every slide) |
+| Scalability approach (2–3 slides) | `docs/Marico_Mitra_Scalability_Approach.pptx` and `.pdf` (3 slides, speaker notes on every slide) |
+| Detailed deck (backup, not a required item) | `docs/Marico_Mitra_Detailed_Deck.pptx` (13 slides) |
 | Explainer video | https://youtu.be/spY5VFnThjc (YouTube, unlisted; file: `docs/Marico_Mitra_Explainer.mp4`) (7.5 min narrated walkthrough of the deck, architecture and tech choices) |
 | Architecture diagrams | `docs/diagrams/architecture_prototype.png`, `architecture_production.png`, `call_flow.png` |
 | Demo video | https://youtu.be/0gKRWVW2lgI (YouTube, unlisted; file: `docs/Marico_Mitra_Demo.mp4`) (3 min, a real call on the live site; section 3 shows what it covers) |
@@ -22,7 +24,7 @@ Before sending, open the live link in a private window: the first page should lo
 
 ## 2. Round 1: 15-minute presentation
 
-The speaker notes in the deck hold the full talk. Timing:
+Submit the two short decks. For a full 15-minute talk, use the detailed deck (`docs/Marico_Mitra_Detailed_Deck.pptx`); its speaker notes hold the full talk. Timing:
 
 | Slides | Minutes | Message |
 |---|---|---|
@@ -64,7 +66,7 @@ The finished demo video (https://youtu.be/0gKRWVW2lgI) follows this script: a re
 | 1:55 | Meera asks for pieces | "She asks for total pieces instead of guessing." | Say: **"24 piece"** |
 | 2:05 | Read-back with total | "Before any order: a full read-back of the latest cart." | Say: **"Haan, confirm kar do"** |
 | 2:20 | Order JSON panel | "The order is saved once, keyed by call, with status QUEUED_FOR_DMS for the distributor system." | Scroll the order JSON |
-| 2:35 | Replays tab | "Every call is saved and can be replayed with voice. 36 automated tests and a 19-scenario simulator check the rules." | Open Replays |
+| 2:35 | Replays tab | "Every call is saved and can be replayed with voice. 36 automated tests check the rules, and a simulator is written for all 19 scenarios." | Open Replays |
 | 2:50 | Architecture slide (optional) | "The AI talks; code decides every number. Thank you." | |
 
 If Meera's wording differs, that's expected (she uses her own words each call). Follow her lead with the same retailer lines.
@@ -112,7 +114,7 @@ The adapter supports Gemini and Claude behind one interface. Gemini Flash-Lite w
 Speaking: the Microsoft neural voices (Swara for Hindi, Neerja for English, a native voice for each other language) sound natural, cost nothing in the prototype and have no credit limit, so a live demo can't run out. Marico brand names are re-spelt for the voice so "Saffola" is said correctly. In production the same voices come from licensed Azure AI Speech (about ₹2 per call); Sarvam Bulbul is the backup and the only Odia voice. Listening: Sarvam Saaras is built for Indian languages and Hinglish code-mixing and takes Marico brand names as key terms, so "Saffola" isn't misheard; the browser's speech recognition is the fallback, and typing needs no speech service.
 
 **How do you test a conversational agent?**
-Two layers: 36 deterministic tests (no AI) for the rules and failure cases, and a simulator where a second model plays the retailer for each of the 19 scenarios; pass or fail is decided by code from the final order and events, not by a model's opinion.
+Two layers: 36 deterministic tests (no AI) for the rules and failure cases, and a simulator where a second model plays the retailer, written for all 19 scenarios (the latest run attempted 6: 3 passed, 3 stopped on AI quota or service errors; a full run needs a paid quota); pass or fail is decided by code from the final order and events, not by a model's opinion.
 
 **What would you do with the 30 days after a pilot starts?**
 Weekly QA of 1–2% of calls by humans, every new failure turned into a test scenario, acceptance rates per cross-sell SKU to tune recommendations, and A/B against human telecalling on matched outlets.
