@@ -14,7 +14,7 @@ For the presenter. This guide covers what to submit, how to run the 15-minute pr
 | Presentation | `docs/Marico_Mitra_Presentation.pptx` (speaker notes on every slide) |
 | Explainer video | `docs/Marico_Mitra_Explainer.mp4` (7.5 min narrated walkthrough of the deck, architecture and tech choices) |
 | Architecture diagrams | `docs/diagrams/architecture_prototype.png`, `architecture_production.png`, `call_flow.png` |
-| Demo video (recommended) | 3-minute screen recording, script in section 3. Upload to Google Drive or YouTube (unlisted) and share the link |
+| Demo video | `docs/Marico_Mitra_Demo.mp4` (3 min, a real call on the live site; section 3 shows what it covers). Upload to Google Drive or YouTube (unlisted) and share the link |
 
 Before sending, open the live link in a private window: the first page should load in about a second, and the **Replays** tab should list saved calls.
 
@@ -48,7 +48,7 @@ Tips:
 
 ## 3. Demo video script (about 3 minutes)
 
-Record the browser in Chrome with a headset microphone (QuickTime: File → New Screen Recording, choose the headset mic). Before recording, open the site once so it is warm, and run one practice call.
+The finished demo video, `docs/Marico_Mitra_Demo.mp4`, follows this script: a real call recorded on the live site, with the waits for the AI shortened. Use the same script for the live demo in Round 1. To record your own version, record Chrome with a headset microphone (QuickTime: File → New Screen Recording, choose the headset mic); open the site once first so it is warm, and run one practice call.
 
 | Time | On screen | Say (voice-over) | Do (as the retailer) |
 |---|---|---|---|
@@ -108,8 +108,8 @@ Prototype stack, per 3-minute call: about ₹2–3 for the LLM and ₹4–5 for 
 **Why Gemini and not Claude or GPT?**
 The adapter supports Gemini and Claude behind one interface. Gemini Flash-Lite was chosen for the demo for speed, cost and a free tier. In production, the cheapest model that passes the scenario suite wins, and hard turns can go to a stronger model.
 
-**Why Sarvam for voice?**
-It is built for Indian languages and Hinglish code-mixing, supports brand names as key terms (so "Saffola" isn't misheard), and has natural Indian voices. Fallbacks: browser speech recognition and free neural voices.
+**Why Microsoft voices to speak, and Sarvam to listen?**
+Speaking: the Microsoft neural voices (Swara for Hindi, Neerja for English, a native voice for each other language) sound natural, cost nothing in the prototype and have no credit limit, so a live demo can't run out. Marico brand names are re-spelt for the voice so "Saffola" is said correctly. In production the same voices come from licensed Azure AI Speech (about ₹2 per call); Sarvam Bulbul is the backup and the only Odia voice. Listening: Sarvam Saaras is built for Indian languages and Hinglish code-mixing and takes Marico brand names as key terms, so "Saffola" isn't misheard; the browser's speech recognition is the fallback, and typing needs no speech service.
 
 **How do you test a conversational agent?**
 Two layers: 36 deterministic tests (no AI) for the rules and failure cases, and a simulator where a second model plays the retailer for each of the 19 scenarios; pass or fail is decided by code from the final order and events, not by a model's opinion.

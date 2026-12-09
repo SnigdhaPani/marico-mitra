@@ -17,6 +17,7 @@ Backup link: https://marico-mitra.onrender.com *(may take a minute to wake up)*
 | E. Future roadmap | [Solution Document §E](docs/Solution_Document.md) |
 | Solution Document (PDF) | [docs/Marico_Mitra_Solution_Document.pdf](docs/Marico_Mitra_Solution_Document.pdf) |
 | Presentation (PowerPoint, with speaker notes) | [docs/Marico_Mitra_Presentation.pptx](docs/Marico_Mitra_Presentation.pptx) |
+| Demo video (3 min: a real call on the live prototype, with every surprise scenario) | [docs/Marico_Mitra_Demo.mp4](docs/Marico_Mitra_Demo.mp4) |
 | Explainer video (7.5 min: problem, call flow, architecture, every tech choice and why, business logic, scale, impact, roadmap) | [docs/Marico_Mitra_Explainer.mp4](docs/Marico_Mitra_Explainer.mp4) |
 
 ![Architecture as built](docs/diagrams/architecture_prototype.png)
@@ -47,7 +48,7 @@ Things to try (the brief's surprise scenarios):
 ```
 Browser (Chrome)  ── mic audio / text ──►  FastAPI server  ──►  Gemini (conversation)
    ▲                                            │  16 tools  ──►  business rules, stock, cart, order (Python)
-   └──── agent voice (Sarvam Bulbul) ◄──────────┤
+   └──── agent voice (Microsoft neural) ◄───────┤
                                                 └──►  Postgres: orders, call state, events, replays
 ```
 
@@ -55,8 +56,12 @@ Browser (Chrome)  ── mic audio / text ──►  FastAPI server  ──►  
   come from tool calls over the dataset. The model is told never to invent names, margins, schemes or ticket numbers.
 - **Guard rails in code, not only in the prompt:** identity check before any order talk, stock and MOQ validation,
   read-back before confirmation, one order per call (database key), do-not-call list, calling windows.
-- **Speech:** Sarvam Saaras (speech-to-text, with Marico brand names as key terms) and Bulbul (Indian voices),
-  with browser speech and free neural voices as fallbacks.
+- **Speech out:** free Microsoft neural Indian voices speak every reply: Swara for Hindi, Neerja for English and a
+  native voice for each other language. Marico brand names are re-spelt for the voice, so "Saffola" is said correctly
+  in Hindi. Sarvam Bulbul is the backup voice (and the only Odia voice); the browser's own voice is the last resort.
+  In production the same voices come from licensed Azure AI Speech.
+- **Speech in:** Sarvam Saaras (speech-to-text, with Marico brand names as key terms), falling back to the browser's
+  speech recognition. Typed replies need no speech service at all.
 - **Reliability:** each call's state is saved after every turn, so any server instance can continue it; AI requests are
   raced across models when one is slow; a failed AI turn is undone so the retailer can simply repeat.
 - **Distributor system (DMS):** simulated. Confirmed orders are stored with status `QUEUED_FOR_DMS`.
@@ -65,7 +70,7 @@ Browser (Chrome)  ── mic audio / text ──►  FastAPI server  ──►  
 |---|---|
 | Back end | Python 3.11, FastAPI |
 | AI | Google Gemini (Flash-Lite first, automatic fallback models); Claude supported as an alternative |
-| Voice | Sarvam AI (Saaras STT, Bulbul TTS) |
+| Voice | Speaking: Microsoft neural voices (free in the prototype; Azure AI Speech in production), Sarvam Bulbul as backup. Listening: Sarvam Saaras, browser fallback |
 | Data | Challenge workbook (`data/Marico_Synthetic_Data.xlsx`) via pandas |
 | Storage | PostgreSQL (SQLite when no database is configured) |
 | Front end | One HTML page served by the back end |
