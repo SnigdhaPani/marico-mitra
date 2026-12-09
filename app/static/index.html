@@ -161,7 +161,7 @@
   <div class="work" id="work">
     <div class="card list" id="listCard">
       <div class="chips"><button class="chip on" data-f="due">Due</button><button class="chip" data-f="all">All</button><button class="chip" data-f="dnc">Blocked</button></div>
-      <div class="scroll" id="plan"></div>
+      <div class="scroll" id="plan"><div class="empty">Loading…</div></div>
     </div>
 
     <div class="card">
@@ -251,14 +251,35 @@ document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => {
 $("setBtn").onclick = () => $("pop").classList.toggle("on");
 
 // ---------- data ----------
+// Fetch JSON with a timeout and retries, so a slow first request (server waking up, flaky mobile network)
+// never leaves the page silently empty.
+async function getJSON(url, tries = 4) {
+  for (let i = 0; i < tries; i++) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+    try {
+      const r = await fetch(url, { signal: ctl.signal, cache: "no-store" });
+      if (r.ok) return await r.json();
+    } catch (e) {}
+    finally { clearTimeout(t); }
+    await new Promise(res => setTimeout(res, 800 * (i + 1)));
+  }
+  throw new Error("Could not load " + url);
+}
+function loadFailed(el, what, retry) {
+  el.innerHTML = `<div class="empty">Couldn't load ${what}.<br><button class="btn dark" style="margin-top:10px">Try again</button></div>`;
+  el.querySelector("button").onclick = () => { el.innerHTML = `<div class="empty">Loading…</div>`; retry(); };
+}
 async function loadSummary() {
-  const s = await (await fetch("/api/summary")).json();
+  let s; try { s = await getJSON("/api/summary"); } catch { setTimeout(loadSummary, 5000); return; }
   $("kDue").textContent = s.due; $("kOrders").textContent = s.orders; $("kValue").textContent = rupee(s.order_value);
   $("kAI").textContent = ({gemini:"Gemini", claude:"Claude"}[s.provider] || "Offline") + (s.voice === "sarvam" ? " · Sarvam" : " · Microsoft voice");
   sttMode = s.stt; inputs(!$("txt").disabled);
   aiOn = s.provider !== "none"; if (!aiOn) $("callBtn").disabled = true;
 }
-async function loadPlan() { plan = await (await fetch("/api/call-plan")).json(); renderPlan(); }
+async function loadPlan() {
+  try { plan = await getJSON("/api/call-plan"); } catch { loadFailed($("plan"), "the call plan", loadPlan); return; }
+  renderPlan();
+}
 function renderPlan() {
   const rows = plan.filter(r => filter==="all" || (filter==="due" ? r.eligible : r.reason.includes("Do-not")));
   $("plan").innerHTML = rows.map(r => `
@@ -271,7 +292,10 @@ function renderPlan() {
 }
 document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter=b.dataset.f; document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b)); renderPlan(); });
 
-async function loadLab() { scen = await (await fetch("/api/scenarios")).json(); renderLab(); }
+async function loadLab() {
+  try { scen = await getJSON("/api/scenarios"); } catch { scen = []; loadFailed($("lab"), "the test scenarios", loadLab); return; }
+  renderLab();
+}
 function renderLab() {
   $("lab").innerHTML = scen.filter(s => labFilter==="all" || s.surprise).map((s,i) => `
     <div class="pin" style="background:${PASTEL[i % PASTEL.length]}">
@@ -287,7 +311,7 @@ function renderLab() {
 document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { labFilter=b.dataset.l; document.querySelectorAll("[data-l]").forEach(x=>x.classList.toggle("on",x===b)); renderLab(); });
 
 async function loadRecs() {
-  const recs = await (await fetch("/api/recordings")).json();
+  let recs; try { recs = await getJSON("/api/recordings"); } catch { loadFailed($("recs"), "the saved calls", loadRecs); return; }
   $("recs").innerHTML = recs.map((r,i) => {
     const s = scen.find(x => x.sid === r.sid);
     const st = r.status==="ORDER_PLACED" ? `<span class="pill ok">Order ${rupee(r.total)}</span>` : `<span class="pill">${esc((r.status||"").replaceAll("_"," ").toLowerCase())}</span>`;
