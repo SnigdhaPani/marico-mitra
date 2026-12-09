@@ -2,11 +2,11 @@
 
 **Marico AI Telecalling Build Challenge: solution document** · Snigdha Pani
 
-Live prototype: **https://marico-mitra.vercel.app** (Chrome on a laptop; allow the microphone) · Code: **https://github.com/SnigdhaPani/marico-mitra** · All data is the synthetic workbook supplied with the challenge.
+Live prototype: **https://marico-mitra.vercel.app** (Chrome on a laptop; allow the microphone) · Code: **https://github.com/SnigdhaPani/marico-mitra** · Demo video (3 min): **https://youtu.be/0gKRWVW2lgI** · Explainer video (7.5 min): **https://youtu.be/spY5VFnThjc** · All data is the synthetic workbook supplied with the challenge.
 
 ---
 
-## 0. One-paragraph summary
+## Summary
 
 Meera is a voice agent that phones a kirana retailer in their own language, confirms who it is speaking to, reminds them what they bought last time, proposes a replenishment order sized to their buying cycle and capped at what the distributor actually has, makes at most one relevant cross-sell, reads the full order back, takes an explicit "yes", and writes a structured order for the distributor's system. It handles the messy parts of a real call (switching language, out-of-stock items, "2 boxes", "call me after 5", complaints, wrong person, "don't call again") and hands over to a human when it should.
 The core design choice: **the LLM owns the conversation; code owns every number and every rule.** The AI model cannot invent a price, a stock figure, a discount or a unit conversion. It has to ask tools, and the order state machine re-checks everything before an order is created.

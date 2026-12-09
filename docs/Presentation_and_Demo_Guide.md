@@ -12,9 +12,9 @@ For the presenter. This guide covers what to submit, how to run the 15-minute pr
 | Code | https://github.com/SnigdhaPani/marico-mitra (public; README explains how to test) |
 | B–E. Solution document | `docs/Marico_Mitra_Solution_Document.pdf` |
 | Presentation | `docs/Marico_Mitra_Presentation.pptx` (speaker notes on every slide) |
-| Explainer video | `docs/Marico_Mitra_Explainer.mp4` (7.5 min narrated walkthrough of the deck, architecture and tech choices) |
+| Explainer video | https://youtu.be/spY5VFnThjc (YouTube, unlisted; file: `docs/Marico_Mitra_Explainer.mp4`) (7.5 min narrated walkthrough of the deck, architecture and tech choices) |
 | Architecture diagrams | `docs/diagrams/architecture_prototype.png`, `architecture_production.png`, `call_flow.png` |
-| Demo video | `docs/Marico_Mitra_Demo.mp4` (3 min, a real call on the live site; section 3 shows what it covers). Upload to Google Drive or YouTube (unlisted) and share the link |
+| Demo video | https://youtu.be/0gKRWVW2lgI (YouTube, unlisted; file: `docs/Marico_Mitra_Demo.mp4`) (3 min, a real call on the live site; section 3 shows what it covers) |
 
 Before sending, open the live link in a private window: the first page should load in about a second, and the **Replays** tab should list saved calls.
 
@@ -48,7 +48,7 @@ Tips:
 
 ## 3. Demo video script (about 3 minutes)
 
-The finished demo video, `docs/Marico_Mitra_Demo.mp4`, follows this script: a real call recorded on the live site, with the waits for the AI shortened. Use the same script for the live demo in Round 1. To record your own version, record Chrome with a headset microphone (QuickTime: File → New Screen Recording, choose the headset mic); open the site once first so it is warm, and run one practice call.
+The finished demo video (https://youtu.be/0gKRWVW2lgI) follows this script: a real call recorded on the live site, with the waits for the AI shortened. Use the same script for the live demo in Round 1. To record your own version, record Chrome with a headset microphone (QuickTime: File → New Screen Recording, choose the headset mic); open the site once first so it is warm, and run one practice call.
 
 | Time | On screen | Say (voice-over) | Do (as the retailer) |
 |---|---|---|---|

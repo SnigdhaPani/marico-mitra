@@ -77,8 +77,8 @@ def prototype_architecture():
     # voice layer
     s.region(280, 120, 300, 640, "Voice layer")
     s.box(300, 170, 260, 150, "Speech-to-text", ["Sarvam Saaras v4", "auto language detect,", "Marico brand key terms"])
-    s.box(300, 350, 260, 150, "Text-to-speech", ["Microsoft neural voices", "Swara Hindi, Neerja English,", "brand names said right"])
-    s.box(300, 530, 260, 200, "Fallbacks", ["Sarvam Bulbul voice", "Browser speech + voice", "Typing", "Replays (no AI needed)"], dash=True, stroke=LINE)
+    s.box(300, 350, 260, 150, "Text-to-speech", ["Microsoft neural voices,", "one per Indian language,", "brand names said right"])
+    s.box(300, 530, 260, 200, "Fallbacks", ["Sarvam Bulbul voice (Odia,", "or if a voice fails)", "Browser speech + voice", "Typing · Replays"], dash=True, stroke=LINE)
 
     # call service
     s.region(630, 120, 300, 640, "Call service")
