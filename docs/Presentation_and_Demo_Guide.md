@@ -12,6 +12,7 @@ For the presenter. This guide covers what to submit, how to run the 15-minute pr
 | Code | https://github.com/SnigdhaPani/marico-mitra (public; README explains how to test) |
 | B–E. Solution document | `docs/Marico_Mitra_Solution_Document.pdf` |
 | Presentation | `docs/Marico_Mitra_Presentation.pptx` (speaker notes on every slide) |
+| Explainer video | `docs/Marico_Mitra_Explainer.mp4` (7.5 min narrated walkthrough of the deck, architecture and tech choices) |
 | Architecture diagrams | `docs/diagrams/architecture_prototype.png`, `architecture_production.png`, `call_flow.png` |
 | Demo video (recommended) | 3-minute screen recording, script in section 3. Upload to Google Drive or YouTube (unlisted) and share the link |
 

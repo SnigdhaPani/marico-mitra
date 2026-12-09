@@ -17,6 +17,7 @@ Backup link: https://marico-mitra.onrender.com *(may take a minute to wake up)*
 | E. Future roadmap | [Solution Document §E](docs/Solution_Document.md) |
 | Solution Document (PDF) | [docs/Marico_Mitra_Solution_Document.pdf](docs/Marico_Mitra_Solution_Document.pdf) |
 | Presentation (PowerPoint, with speaker notes) | [docs/Marico_Mitra_Presentation.pptx](docs/Marico_Mitra_Presentation.pptx) |
+| Explainer video (7.5 min: problem, call flow, architecture, every tech choice and why, business logic, scale, impact, roadmap) | [docs/Marico_Mitra_Explainer.mp4](docs/Marico_Mitra_Explainer.mp4) |
 
 ![Architecture as built](docs/diagrams/architecture_prototype.png)
 
