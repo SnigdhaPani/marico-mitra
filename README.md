@@ -11,10 +11,14 @@ Backup link: https://marico-mitra.onrender.com *(may take a minute to wake up)*
 | Deliverable | Where |
 |---|---|
 | A. Working prototype | Live demo above · code in [`app/`](app) |
-| B. Architecture + roadmap to 5 lakh outlets/day | [Solution Document §B](docs/Solution_Document.md) |
+| B. Architecture + roadmap to 5 lakh outlets/day | [Solution Document §B](docs/Solution_Document.md) · [diagrams](docs/diagrams) |
 | C. Business logic (who / what / how much / when) | [Solution Document §C](docs/Solution_Document.md) · [`app/business_logic.py`](app/business_logic.py) |
 | D. Impact | [Solution Document §D](docs/Solution_Document.md) |
 | E. Future roadmap | [Solution Document §E](docs/Solution_Document.md) |
+| Solution Document (PDF) | [docs/Marico_Mitra_Solution_Document.pdf](docs/Marico_Mitra_Solution_Document.pdf) |
+| Presentation (PowerPoint, with speaker notes) | [docs/Marico_Mitra_Presentation.pptx](docs/Marico_Mitra_Presentation.pptx) |
+
+![Architecture as built](docs/diagrams/architecture_prototype.png)
 
 ## Try it in 2 minutes
 

@@ -1,14 +1,15 @@
-# Meera – an AI sales rep for Marico's General Trade channel
+# Marico Mitra: Meera, an AI sales rep for Marico's General Trade channel
 
-**Marico AI Telecalling Build Challenge: solution document**
-Prototype: `marico-ai-telecaller/` · all data is the synthetic workbook supplied with the challenge.
+**Marico AI Telecalling Build Challenge: solution document** · Snigdha Pani
+
+Live prototype: **https://marico-mitra.vercel.app** (Chrome on a laptop; allow the microphone) · Code: **https://github.com/SnigdhaPani/marico-mitra** · All data is the synthetic workbook supplied with the challenge.
 
 ---
 
 ## 0. One-paragraph summary
 
 Meera is a voice agent that phones a kirana retailer in their own language, confirms who it is speaking to, reminds them what they bought last time, proposes a replenishment order sized to their buying cycle and capped at what the distributor actually has, makes at most one relevant cross-sell, reads the full order back, takes an explicit "yes", and writes a structured order for the distributor's system. It handles the messy parts of a real call (switching language, out-of-stock items, "2 boxes", "call me after 5", complaints, wrong person, "don't call again") and hands over to a human when it should.
-The core design choice: **the LLM owns the conversation; code owns every number and every rule.** Claude cannot invent a price, a stock figure, a discount or a unit conversion. It has to ask tools, and the order state machine re-checks everything before an order is created.
+The core design choice: **the LLM owns the conversation; code owns every number and every rule.** The AI model cannot invent a price, a stock figure, a discount or a unit conversion. It has to ask tools, and the order state machine re-checks everything before an order is created.
 
 ---
 
@@ -25,10 +26,12 @@ The core design choice: **the LLM owns the conversation; code owns every number 
 | Inventory awareness | Every suggestion and every order line checked against the retailer's mapped distributor stock, net of orders already placed in the session | `order_state.available` |
 | Order capture | SKU + quantity + unit (piece, dozen/darjan, litre, kg); box/case/peti is rejected until clarified | `business_logic.normalise_quantity` |
 | Order validation | SKU exists, MOQ, stock, whole units; re-validated at commit | `order_state.place_order` |
-| Hosted demo | Render (Frankfurt; Gemini rejects Render's Singapore region), Postgres for orders/events/replays, `/health` check, daily call cap, keep-awake ping during the day | `render.yaml`, `.github/workflows/` |
+| Hosted demo | Vercel (Mumbai region, serverless) with Neon Postgres for orders, call state, events and replays; call state is saved after every turn, so any instance can continue a call; `/health` check; daily call cap. Backup copy on Render | `vercel.json`, `api/index.py`, `render.yaml` |
 | Order confirmation | Order can only be placed if the **current** version of the cart was read back; any change after a read-back forces a new read-back | version counter in `CallSession` |
-| Structured output | JSON order with retailer, distributor, lines, billing price, value, confirmation utterance and status; one order per call (database key), survives restarts; DMS hand-off simulated (`QUEUED_FOR_DMS`) | `store.py` (Postgres on Render, SQLite locally) |
+| Structured output | JSON order with retailer, distributor, lines, billing price, value, confirmation utterance and status; one order per call (database key), survives restarts; DMS hand-off simulated (`QUEUED_FOR_DMS`) | `store.py` (Postgres when hosted, SQLite locally) |
 | Exception handling | Callback, complaint, human escalation, do-not-call, market insight, wrong person, refusal fallback: each logged as a typed event; complaints get a complaint number the agent reads out | `store.py` (events table) |
+
+![One call, step by step](diagrams/call_flow.png)
 
 Sample structured order (produced by the prototype):
 
@@ -47,41 +50,21 @@ Sample structured order (produced by the prototype):
 ```
 
 ### How it was tested
-1. **Rule tests (no AI, 26 tests, all passing):** persistence across restarts, rebuilt stock reservations, no duplicate orders (repeated and parallel), failed save places nothing, complaint number, call script; do-not-call exclusion, no data before identity, out-of-stock rejection with an alternative, stock cap, quantity change requires a fresh read-back, box not guessed, colloquial units, SKU ambiguity, no overselling across two calls on the same distributor, recommendations capped at stock.
+1. **Automated tests (no AI needed, 36 tests, all passing):** a call continuing across four separate server instances, persistence across restarts, rebuilt stock reservations, no duplicate orders (repeated and parallel), failed save places nothing, complaint number, call script; do-not-call exclusion, no data before identity, out-of-stock rejection with an alternative, stock cap, quantity change requires a fresh read-back, box not guessed, colloquial units, SKU ambiguity, no overselling across two calls on the same distributor, recommendations capped at stock.
 2. **Scenario simulation (all 19 `Call_Scenarios` + a Tamil call):** a second model plays the retailer from a persona; pass/fail is decided by **code** looking at the final order and events (e.g. CS04 passes only if the placed order has 15 units; CS07 passes only if no box conversion was guessed). Report: `output/scenario_report.md`, transcripts in `output/transcripts/`.
 
 ---
 
 ## B. Product and technology architecture
 
-```
-             ┌────────────── Prototype (built) ──────────────┐   ┌──────── Production (proposed) ────────┐
-Retailer  ── │ Browser mic → Sarvam Saaras STT (22 langs)   │   │ PSTN/SIP via Exotel / Twilio / Plivo  │
- (voice)     │ Sarvam Bulbul TTS (fallback: free neural)    │   │ Streaming STT/TTS tuned for Indic      │
-             │                                               │   │ (Sarvam / Google / Azure), barge-in    │
-             └───────────────┬───────────────────────────────┘   └───────────────┬───────────────────────┘
-                             ▼                                                   ▼
-                FastAPI call service  (one CallSession per live call)
-                             │
-              ┌──────────────┴───────────────┐
-              ▼                              ▼
-   Conversation brain: Gemini / Claude Business-rules engine (pure Python, deterministic)
-   (tool use; persona + call flow       • call planning & priority          • unit normalisation
-    + hard rules in system prompt)      • replenishment & cross-sell        • SKU search / ambiguity
-   16 tools ─────────────────────────►  • stock check net of reservations   • order state machine
-                                        • read-back/confirmation guard      • event logging
-                                                     │
-                                                     ▼
-                     Data layer: Excel today  →  DMS / SFA / CRM APIs in production
-                     Outputs: order JSON → distributor OMS · events → CRM tasks (callbacks, complaints, escalations)
-```
+![Architecture as built](diagrams/architecture_prototype.png)
 
 | Layer | Prototype choice | Why | Production choice |
 |---|---|---|---|
 | Voice interface | Web page (Chrome) | Zero setup, live demo | Telephony (SIP trunk via Exotel/Twilio), consent-based outbound, call recording |
 | Speech-to-text | Sarvam Saaras v4: browser records, stops on a pause, server transcribes with language auto-detect and Marico brand names as key terms ("Parachute", "Saffola", "Set Wet"). Falls back to the browser's Web Speech API | Built for Indian languages and Hinglish code-mixing; brand key terms stop "Saffola" being heard as something else; ~₹0.5 per minute | Sarvam real-time streaming STT over the telephony audio (8 kHz supported); low confidence → "please repeat" |
 | Text-to-speech | Sarvam Bulbul (one consistent female "Meera" voice per language, incl. Odia), streamed MP3. If Sarvam fails or has no key: free Microsoft neural voices, then the browser voice | Human-sounding speech is what makes the call feel like a person, not an IVR | Same voices via Azure AI Speech (official, SLA), or Sarvam Bulbul / Google TTS; streamed over telephony |
-| Language model | Provider-neutral adapter: Google Gemini (free tier, `gemini-3.5-flash` with automatic fallback across models) or Claude (`claude-opus-5-5`) via tool/function calling | Strong multilingual reasoning and reliable tool calling; no lock-in to one vendor | Smallest model that passes the eval suite (e.g. Claude Haiku 5.5 / Sonnet 5.5), prompt caching, streaming |
+| Language model | Provider-neutral adapter: Google Gemini (`gemini-3.5-flash-lite` first, automatic fallback across models; a slow request is raced against the next model) or Claude via tool/function calling | Strong multilingual reasoning and reliable tool calling; no lock-in to one vendor | Smallest model that passes the eval suite (e.g. Claude Haiku 5.5 / Sonnet 5.5), prompt caching, streaming |
 | Conversation logic | System prompt = persona, spoken-Hinglish style guide with example lines, 8-step call flow, hard rules | Sounds like a rep who knows the shop: short turns, everyday words, no bot phrases | Same, versioned; A/B-tested prompts |
 | Recommendation engine | Rules on purchase history, frequency and stock | Explainable to sales teams on day 1 | Add a demand-forecast model per outlet × SKU, peer-basket ML, scheme awareness |
 | Data integration | Excel → pandas; JSON order files | Matches the supplied data | REST to DMS (stock, price, order post), CRM (tasks), data lake (analytics) |
@@ -90,6 +73,8 @@ Retailer  ── │ Browser mic → Sarvam Saaras STT (22 langs)   │   │ PS
 **Why tools and not "just a prompt".** In a prompt-only bot, "never sell more than stock" is a request to the model. Here it is code: the `add_or_update_item` tool rejects 12 units when 6 are available, `place_order` refuses if the cart changed after the read-back, and there is simply no discount tool. The LLM decides *how to say it*; it cannot decide *what is true*.
 
 ### Roadmap to 5 lakh outlets called per day
+
+![Production architecture](diagrams/architecture_production.png)
 
 Sizing (assumptions: average call 3 minutes, calls 10:00–19:00, 40% of retailers prefer 17:00–19:00 as in the data):
 
@@ -126,7 +111,7 @@ On the snapshot date (20 Nov 2026) this gives **31 retailers due**, 66 not yet d
 ### C2. What to recommend
 1. **Replenishment first**: SKUs the retailer already buys, ranked by urgency (days since last order ÷ purchase cycle), then by monthly value. Out-of-stock SKUs drop to the bottom and are mentioned only if the retailer asks.
 2. **Then at most one cross-sell/upsell**, chosen from `Cross_Sell_Opportunity`: Parachute 200 ml → 500 ml trade-up (only if they buy 200 ml), Saffola Gold, Livon/Set Wet personal care, Saffola Oats. Only SKUs they *don't* already buy, and only if in stock. If there is no mapped opportunity, fall back to the SKU most bought by **peer outlets in the same segment** that this retailer does not stock.
-3. The pitch is framed around the retailer's benefit: their margin (MRP vs billing price ≈ 20%), what similar shops sell, or a bigger pack.
+3. The pitch is framed around the retailer's benefit: what similar shops sell, a bigger pack, or earnings stated as MRP vs their billing price, both read from the data (never a margin percentage from memory).
 
 ### C3. How much to recommend
 ```
@@ -182,6 +167,8 @@ The figures below are **planning assumptions to be validated in a pilot**, not r
 | Order accuracy | Manual entry errors; wrong-quantity complaints (CS06) | Read-back + explicit confirmation + validated SKU/units → fewer disputes | State machine |
 | Cost per order | Telecaller cost ÷ orders (≈ ₹50–80 at ~₹1,500/day loaded cost, 20–30 orders) | Telephony + speech + LLM per 3-min call ≈ ₹6–15, ÷ conversion → ≈ ₹15–40 per order with a small model | Model routing, caching |
 | Market intelligence | Anecdotal | Competitor schemes, demand signals and complaints captured as structured data across every call | `log_market_insight` |
+
+Running cost of the prototype stack, per 3-minute call (list prices, Dec 2026): Gemini Flash-Lite ≈ ₹2–3, Sarvam speech-to-text and voice ≈ ₹4–5; phone minutes in production ≈ ₹2–3 more. A smaller model (e.g. Claude Haiku 5.5, ≈ ₹0.5–1 per call) brings the total towards the low end of the ₹6–15 range above.
 
 Second-order benefits: field reps move from order-taking to relationship and merchandising work; distributors get orders earlier in the day and more evenly; out-of-stock signals (80 of the 1,000 retailer–SKU pairs are out of stock at the mapped distributor, and in 94 more the stock is below the retailer's last order) feed replenishment planning.
 
