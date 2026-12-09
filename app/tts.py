@@ -1,8 +1,9 @@
 """Natural (neural) text-to-speech for the agent's replies.
 
-1st choice: Sarvam Bulbul (Indian-first voices, official API, needs SARVAM_API_KEY). Streams MP3.
-Fallback  : Microsoft neural Indian voices via the free `edge-tts` library (no key), used automatically
-            when there is no Sarvam key or Sarvam errors (quota, network).
+1st choice: Microsoft neural Indian voices via the free `edge-tts` library (no key, no credits): Swara for
+            Hindi, Neerja for English, a native voice for each other language.
+Fallback  : Sarvam Bulbul (needs SARVAM_API_KEY), used when the free voice cannot speak the text
+            (e.g. Odia, which has no free voice) or errors. Set TTS_PROVIDER=sarvam to put Sarvam first again.
 Production: Sarvam / Azure Speech streamed over the telephony channel.
 """
 from __future__ import annotations
@@ -99,7 +100,10 @@ def spoken_text(text: str, locale: str) -> str:
 
 
 def provider() -> str:
-    return "sarvam" if os.environ.get("SARVAM_API_KEY") else "edge"
+    """Which voice is tried first. Free Microsoft voices by default, so live calls spend no Sarvam credits."""
+    if os.environ.get("TTS_PROVIDER", "edge").lower() == "sarvam" and os.environ.get("SARVAM_API_KEY"):
+        return "sarvam"
+    return "edge"
 
 
 async def _sarvam(text: str, locale: str, persona: str = "female"):
@@ -124,21 +128,23 @@ async def _edge(text: str, locale: str, persona: str = "female"):
 
 
 async def stream(text: str, locale: str, persona: str = "female"):
-    """Yield MP3 bytes. Sarvam first; if it fails before sending audio, fall back to edge-tts seamlessly."""
+    """Yield MP3 bytes. The first-choice voice is tried; if it fails before sending audio, the other takes over;
+    if both fail, nothing is sent and the browser's own voice is used."""
     text = spoken_text(text, locale)
-    if provider() == "sarvam":
+    order = ["sarvam", "edge"] if provider() == "sarvam" else ["edge", "sarvam"]
+    for name in order:
+        if name == "sarvam" and not os.environ.get("SARVAM_API_KEY"):
+            continue
         sent = False
         try:
-            async for chunk in _sarvam(text, speech_locale(text, locale), persona):
+            gen = _sarvam(text, speech_locale(text, locale), persona) if name == "sarvam" else _edge(text, locale, persona)
+            async for chunk in gen:
                 sent = True
                 yield chunk
-            return
-        except Exception as e:                      # quota (402), rate limit, network...
-            log.warning("Sarvam TTS failed, using fallback voice: %s", e)
             if sent:
                 return
-    try:
-        async for chunk in _edge(text, locale, persona):
-            yield chunk
-    except Exception as e:                          # e.g. Odia script: no free Odia voice exists
-        log.warning("Fallback voice could not speak this text (%s); the browser voice will be used", e)
+        except Exception as e:                      # quota, rate limit, network, a script the voice can't read
+            log.warning("%s TTS failed (%s); trying the next voice", name, e)
+            if sent:
+                return
+    log.warning("No server voice could speak this text; the browser voice will be used")

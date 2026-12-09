@@ -254,7 +254,7 @@ $("setBtn").onclick = () => $("pop").classList.toggle("on");
 async function loadSummary() {
   const s = await (await fetch("/api/summary")).json();
   $("kDue").textContent = s.due; $("kOrders").textContent = s.orders; $("kValue").textContent = rupee(s.order_value);
-  $("kAI").textContent = ({gemini:"Gemini", claude:"Claude"}[s.provider] || "Offline") + (s.voice === "sarvam" ? " · Sarvam" : "");
+  $("kAI").textContent = ({gemini:"Gemini", claude:"Claude"}[s.provider] || "Offline") + (s.voice === "sarvam" ? " · Sarvam" : " · Microsoft voice");
   sttMode = s.stt; inputs(!$("txt").disabled);
   aiOn = s.provider !== "none"; if (!aiOn) $("callBtn").disabled = true;
 }
@@ -605,7 +605,7 @@ $("vtMic").onclick = () => {
   $("vtOut").textContent = "Listening… speak, then pause";
   listen((text, heard) => { $("vtOut").textContent = `${heard}: “${text}”`; });
 };
-async function vtEngine() { const s = await (await fetch("/api/summary")).json(); $("vtEngine").textContent = s.voice === "sarvam" ? "· Sarvam" : "· free fallback voice"; }
+async function vtEngine() { const s = await (await fetch("/api/summary")).json(); $("vtEngine").textContent = s.voice === "sarvam" ? "· Sarvam" : "· free Microsoft voice"; }
 vtEngine();
 loadSummary(); loadPlan(); loadLab();
 </script>
